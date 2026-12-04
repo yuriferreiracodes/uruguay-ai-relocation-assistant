@@ -2,14 +2,18 @@
 # Production uses the single image built from ./Dockerfile.
 services:
   backend:
-    image: python:3.12-slim
+    image: ghcr.io/astral-sh/uv:0.12-python3.12-trixie-slim
     working_dir: /app
-    command: sh -c "pip install -q -r requirements.txt && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: uv run --frozen --no-dev uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      # Keep the container's venv out of the mounted ./backend, so it never clashes with a local .venv.
+      UV_PROJECT_ENVIRONMENT: /venv
     env_file:
       - path: .env
         required: false
     volumes:
       - ./backend:/app
+      - backend_venv:/venv
     ports:
       - "8000:8000"
 
@@ -28,4 +32,5 @@ services:
       - backend
 
 volumes:
+  backend_venv:
   frontend_node_modules:
