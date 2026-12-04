@@ -32,9 +32,14 @@ cd frontend && npm ci && npm run dev
 ## Checks (also run in CI)
 
 ```bash
-cd backend && uv run ruff check . && uv run pyright && uv run pytest   # tests never call a real LLM
+cd backend && uv run ruff check . && uv run pyright && uv run pytest --cov   # tests never call a real LLM
 cd frontend && npm run typecheck && npm run build
 ```
+
+Backend tests live in two folders:
+
+- `backend/tests/unit`: small tests for one function or class, no HTTP (`uv run pytest tests/unit`)
+- `backend/tests/feature`: tests that call the API like a real client (`uv run pytest tests/feature`)
 
 ## Production image
 

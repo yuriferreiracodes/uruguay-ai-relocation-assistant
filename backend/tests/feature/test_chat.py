@@ -72,3 +72,13 @@ async def test_api_key_never_in_responses(client: httpx.AsyncClient) -> None:
         await client.post("/api/chat", json={"bad": 1}),
     ):
         assert "secret-test-key" not in r.text
+
+
+async def test_out_of_scope_makes_no_llm_call(client: httpx.AsyncClient, llm: FakeLLM) -> None:
+    payload = {"language": "en", "message": "explain quantum mechanics"}
+    r = await client.post("/api/chat", json=payload)
+    assert r.status_code == 200
+    assert r.json()["answer"] == (
+        "This assistant is focused on Uruguay, relocation and life in Uruguay."
+    )
+    assert llm.calls == []
