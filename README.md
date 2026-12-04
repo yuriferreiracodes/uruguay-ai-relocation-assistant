@@ -24,15 +24,15 @@ docker compose up --build
 Without Docker:
 
 ```bash
-cd backend && python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/uvicorn app.main:app --reload
+cd backend && uv sync              # needs uv: https://docs.astral.sh/uv/
+uv run uvicorn app.main:app --reload
 cd frontend && npm ci && npm run dev
 ```
 
 ## Checks (also run in CI)
 
 ```bash
-cd backend && ruff check . && pyright && pytest      # tests never call a real LLM
+cd backend && uv run ruff check . && uv run pyright && uv run pytest   # tests never call a real LLM
 cd frontend && npm run typecheck && npm run build
 ```
 
