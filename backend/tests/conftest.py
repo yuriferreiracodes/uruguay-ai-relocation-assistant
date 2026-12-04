@@ -13,6 +13,12 @@ from app.schemas.chat import ChatMessage
 from app.services.chat_service import ChatService
 
 
+def chat_body(
+    message: str = "Can I get residency in Uruguay?", **extra: object
+) -> dict[str, object]:
+    return {"language": "en", "message": message, **extra}
+
+
 class FakeLLM:
     def __init__(self) -> None:
         self.calls: list[dict[str, object]] = []

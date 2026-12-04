@@ -44,15 +44,13 @@ async def test_timeout() -> None:
         await make(httpx.MockTransport(handler)).answer("hi", "en", [])
 
 
-@pytest.mark.parametrize("status", [429, 500])
-async def test_provider_error(status: int) -> None:
-    client = make(httpx.MockTransport(lambda r: httpx.Response(status)))
-    with pytest.raises(LLMError):
-        await client.answer("hi", "en", [])
-
-
-async def test_malformed_payload() -> None:
-    client = make(httpx.MockTransport(lambda r: httpx.Response(200, json={"nope": 1})))
+@pytest.mark.parametrize(
+    "response",
+    [httpx.Response(429), httpx.Response(500), httpx.Response(200, json={"nope": 1})],
+    ids=["rate-limited", "server-error", "malformed"],
+)
+async def test_bad_provider_response(response: httpx.Response) -> None:
+    client = make(httpx.MockTransport(lambda r: response))
     with pytest.raises(LLMError):
         await client.answer("hi", "en", [])
 
