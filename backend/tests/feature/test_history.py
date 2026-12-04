@@ -1,31 +1,30 @@
 import httpx
+import pytest
 
-from tests.conftest import FakeLLM
+from tests.conftest import FakeLLM, chat_body
 
 
 async def test_history_trimmed_to_last_n(client: httpx.AsyncClient, llm: FakeLLM) -> None:
     history = [
         {"role": "user" if i % 2 == 0 else "assistant", "content": f"m{i}"} for i in range(20)
     ]
-    r = await client.post(
-        "/api/chat", json={"language": "en", "message": "Uruguay cities?", "history": history}
-    )
+    r = await client.post("/api/chat", json=chat_body(history=history))
+
     assert r.status_code == 200
     sent = llm.calls[0]["history"]
     assert [m.content for m in sent] == [f"m{i}" for i in range(14, 20)]  # type: ignore[attr-defined]
 
 
-async def test_history_too_large_rejected(client: httpx.AsyncClient) -> None:
-    history = [{"role": "user", "content": "x"}] * 51
-    r = await client.post(
-        "/api/chat", json={"language": "en", "message": "Uruguay?", "history": history}
-    )
-    assert r.status_code == 422
-
-
-async def test_history_invalid_role_rejected(client: httpx.AsyncClient) -> None:
-    history = [{"role": "system", "content": "x"}]
-    r = await client.post(
-        "/api/chat", json={"language": "en", "message": "Uruguay?", "history": history}
-    )
+@pytest.mark.parametrize(
+    "history",
+    [
+        [{"role": "user", "content": "x"}] * 51,
+        [{"role": "system", "content": "x"}],
+    ],
+    ids=["too-large", "invalid-role"],
+)
+async def test_invalid_history_rejected(
+    client: httpx.AsyncClient, history: list[dict[str, str]]
+) -> None:
+    r = await client.post("/api/chat", json=chat_body(history=history))
     assert r.status_code == 422
