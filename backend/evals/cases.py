@@ -17,11 +17,8 @@ from app.schemas.chat import Category, LanguageCode
 
 GOLDEN_FILE = Path(__file__).with_name("golden.json")
 
-# Every language the app accepts, so a new one must be added to every entry. German is
-# skipped: it is in LanguageCode by mistake and is not a supported language.
-EVAL_LANGUAGES: tuple[LanguageCode, ...] = tuple(
-    lang for lang in cast(tuple[LanguageCode, ...], get_args(LanguageCode)) if lang != "de"
-)
+# Every language the app accepts, so a new one must be added to every entry.
+EVAL_LANGUAGES = cast(tuple[LanguageCode, ...], get_args(LanguageCode))
 
 
 class GoldenEntry(BaseModel):
