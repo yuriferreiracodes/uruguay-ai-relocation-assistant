@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.knowledge.retriever import RetrievedContext
 from app.llm.base import LLMResponse
 from app.main import create_app
-from app.schemas.chat import ChatMessage
+from app.schemas.chat import ChatMessage, LanguageCode
 from app.services.chat_service import ChatService
 
 
@@ -29,7 +29,7 @@ class FakeLLM:
     async def answer(
         self,
         message: str,
-        language: str,
+        language: LanguageCode,
         history: list[ChatMessage],
         context: str | None = None,
     ) -> LLMResponse:

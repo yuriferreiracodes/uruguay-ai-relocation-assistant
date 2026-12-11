@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.schemas.chat import ChatMessage
+from app.schemas.chat import ChatMessage, LanguageCode
 
 
 class LLMError(Exception):
@@ -21,7 +21,7 @@ class LLMClient(Protocol):
     async def answer(
         self,
         message: str,
-        language: str,
+        language: LanguageCode,
         history: list[ChatMessage],
         context: str | None = None,
     ) -> LLMResponse: ...
