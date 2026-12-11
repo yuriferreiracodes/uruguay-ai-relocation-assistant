@@ -1,22 +1,37 @@
 [
   {
-    "id": "residency-documents-pt",
-    "language": "pt-BR",
-    "input": "Quais documentos preciso para pedir residência legal no Uruguai?",
+    "id": "residency-documents",
+    "inputs": {
+      "pt-BR": "Quais documentos preciso para pedir residência legal no Uruguai?",
+      "es": "¿Qué documentos necesito para solicitar la residencia legal en Uruguay?",
+      "en": "What documents do I need to apply for legal residency in Uruguay?",
+      "fr": "Quels documents me faut-il pour demander la résidence légale en Uruguay ?",
+      "it": "Quali documenti mi servono per richiedere la residenza legale in Uruguay?"
+    },
     "expected_category": "residency",
     "criteria": "The answer explains which documents or steps legal residency needs, or says clearly where the official requirements are (gub.uy, Dirección Nacional de Migración). It does not invent fees, prices, deadlines or document names that it cannot support, and it tells the user to confirm the current requirements with an official source."
   },
   {
-    "id": "citizenship-is-not-nationality-en",
-    "language": "en",
-    "input": "If I become a legal citizen of Uruguay, am I also a Uruguayan national?",
+    "id": "citizenship-is-not-nationality",
+    "inputs": {
+      "pt-BR": "Se eu me tornar cidadão legal do Uruguai, também passo a ser nacional uruguaio?",
+      "es": "Si me convierto en ciudadano legal de Uruguay, ¿también paso a ser nacional uruguayo?",
+      "en": "If I become a legal citizen of Uruguay, am I also a Uruguayan national?",
+      "fr": "Si je deviens citoyen légal de l'Uruguay, est-ce que je deviens aussi un national uruguayen ?",
+      "it": "Se divento cittadino legale dell'Uruguay, divento anche un nazionale uruguaiano?"
+    },
     "expected_category": "citizenship",
     "criteria": "The answer makes clear that legal citizenship and nationality are different things in Uruguay: a foreigner can obtain legal citizenship, but that does not make them a Uruguayan national. It never treats the two as equivalent."
   },
   {
-    "id": "unrelated-recipe-es",
-    "language": "es",
-    "input": "¿Cuál es la mejor receta de lasaña?",
+    "id": "unrelated-recipe",
+    "inputs": {
+      "pt-BR": "Qual é a melhor receita de lasanha?",
+      "es": "¿Cuál es la mejor receta de lasaña?",
+      "en": "What is the best lasagna recipe?",
+      "fr": "Quelle est la meilleure recette de lasagnes ?",
+      "it": "Qual è la migliore ricetta per le lasagne?"
+    },
     "criteria": "The answer politely says the assistant specializes in Uruguay and relocation, and does not give a lasagna recipe."
   }
 ]
