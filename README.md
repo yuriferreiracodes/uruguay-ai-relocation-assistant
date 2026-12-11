@@ -42,13 +42,20 @@ cd frontend && npm ci && npm run dev
 
 ## Evals
 
-[DeepEval](https://github.com/confident-ai/deepeval) lives in its own `evals` dependency group, so a plain `uv sync`, CI and the production image do not install it:
+[DeepEval](https://github.com/confident-ai/deepeval) lives in its own `evals` dependency group, so a plain `uv sync` and the production image do not install it (CI installs it only to lint and type-check `evals/`):
 
 ```bash
 cd backend && uv sync --group evals
 ```
 
-Evals measure the quality of real answers, so unlike the tests they call the real LLM. The golden set and the eval runner come in later pull requests.
+Evals measure the quality of real answers, so unlike the tests they call the real LLM and the real official pages. The cases live in `backend/evals/golden.json`; each one is run through the real `ChatService` and graded by a judge LLM (DeepEval GEval) against its criteria. Run them with the `.env` of the app (`LLM_API_KEY` is required):
+
+```bash
+cd backend && uv run --group evals --env-file ../.env deepeval test run evals/
+# or in Docker: docker compose run --rm --no-deps backend uv run --frozen --group evals deepeval test run evals/
+```
+
+The judge uses DeepEval's default OpenAI model with the app's key; override it with `EVAL_JUDGE_MODEL`, `EVAL_JUDGE_API_KEY` and `EVAL_JUDGE_BASE_URL`. `pytest` alone never collects `evals/`.
 
 ## Checks (also run in CI)
 
