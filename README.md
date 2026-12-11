@@ -48,14 +48,14 @@ cd frontend && npm ci && npm run dev
 cd backend && uv sync --group evals
 ```
 
-Evals measure the quality of real answers, so unlike the tests they call the real LLM and the real official pages. The cases live in `backend/evals/golden.json`; each one is run through the real `ChatService` and graded by a judge LLM (DeepEval GEval) against its criteria. Run them with the `.env` of the app (`LLM_API_KEY` is required):
+Evals measure the quality of real answers, so unlike the tests they call the real LLM and the real official pages. The cases live in `backend/evals/golden.json`: each entry is one behavior, with the same question written in every supported language (pt-BR, es, en, fr, it) and its criteria written once, in English. Each question becomes its own test (`<id>-<language>`), is run through the real `ChatService` and graded by a judge LLM (DeepEval GEval) against the criteria, which always include answering in the question's language; `expected_category`, when given, is checked without an LLM. An entry that misses a language fails to load. Run them with the `.env` of the app (`LLM_API_KEY` is required):
 
 ```bash
 cd backend && uv run --group evals --env-file ../.env deepeval test run evals/
 # or in Docker: docker compose run --rm --no-deps backend uv run --frozen --group evals deepeval test run evals/
 ```
 
-The judge uses DeepEval's default OpenAI model with the app's key; override it with `EVAL_JUDGE_MODEL`, `EVAL_JUDGE_API_KEY` and `EVAL_JUDGE_BASE_URL`. `pytest` alone never collects `evals/`.
+The judge is pinned to `gpt-4.1-mini` (`DEFAULT_JUDGE_MODEL` in `evals/conftest.py`), with the app's key and base URL, so a DeepEval upgrade never changes it and scores stay comparable across runs; override it with `EVAL_JUDGE_MODEL`, `EVAL_JUDGE_API_KEY` and `EVAL_JUDGE_BASE_URL`. After changing the judge, rerun the evals to get a new baseline. `pytest` alone never collects `evals/`.
 
 ## Checks (also run in CI)
 
