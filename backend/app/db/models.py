@@ -33,7 +33,3 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, onupdate=_now)
     last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
-
-    @property
-    def is_admin(self) -> bool:
-        return self.is_active and self.role == Role.ADMIN

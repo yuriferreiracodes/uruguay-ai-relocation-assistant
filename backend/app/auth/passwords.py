@@ -15,8 +15,3 @@ def verify_password(password_hash: str, password: str) -> bool:
         return _hasher.verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
-
-
-def needs_rehash(password_hash: str) -> bool:
-    """True when the hash was made with older parameters than the current defaults."""
-    return _hasher.check_needs_rehash(password_hash)

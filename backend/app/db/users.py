@@ -10,6 +10,11 @@ class UserError(ValueError):
     """The user cannot be created or changed. The message is safe to show."""
 
 
+def _check_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise UserError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters.")
+
+
 def normalize_email(email: str) -> str:
     return email.strip().lower()
 
@@ -25,8 +30,7 @@ async def create_user(
     email = normalize_email(email)
     if "@" not in email or len(email) > 255:
         raise UserError("Invalid email address.")
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise UserError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters.")
+    _check_password(password)
     user = User(email=email, password_hash=hash_password(password), role=role.value)
     session.add(user)
     try:
@@ -38,7 +42,6 @@ async def create_user(
 
 
 async def set_password(session: AsyncSession, user: User, password: str) -> None:
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise UserError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters.")
+    _check_password(password)
     user.password_hash = hash_password(password)
     await session.commit()

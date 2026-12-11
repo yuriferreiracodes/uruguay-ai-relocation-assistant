@@ -27,7 +27,6 @@ async def test_create_user_defaults_to_active_regular_user(session: AsyncSession
     assert user.email == "ana@example.com"
     assert user.role == Role.USER
     assert user.is_active
-    assert not user.is_admin
     assert user.last_login_at is None
     assert user.created_at.tzinfo is not None
     assert verify_password(user.password_hash, PASSWORD)
@@ -35,9 +34,7 @@ async def test_create_user_defaults_to_active_regular_user(session: AsyncSession
 
 async def test_admin_role(session: AsyncSession) -> None:
     admin = await users.create_user(session, "boss@example.com", PASSWORD, Role.ADMIN)
-    assert admin.is_admin
-    admin.is_active = False
-    assert not admin.is_admin  # a disabled admin has no access
+    assert admin.role == Role.ADMIN
 
 
 async def test_email_is_unique_ignoring_case(session: AsyncSession) -> None:

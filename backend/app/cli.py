@@ -12,25 +12,21 @@ from app.db.models import Role
 from app.db.session import DatabaseNotConfiguredError, get_engine, get_sessionmaker
 
 
-async def create_user(email: str, password: str, role: Role) -> None:
+async def run(command: str, email: str, password: str) -> None:
     try:
         async with get_sessionmaker()() as session:
-            user = await users.create_user(session, email, password, role)
-            print(f"Created {user.role} {user.email} (id {user.id}).")
+            if command == "reset-password":
+                user = await users.get_by_email(session, email)
+                if user is None:
+                    raise users.UserError("No user with this email.")
+                await users.set_password(session, user, password)
+                print(f"Password updated for {user.email}.")
+            else:
+                role = Role.ADMIN if command == "create-admin" else Role.USER
+                user = await users.create_user(session, email, password, role)
+                print(f"Created {user.role} {user.email} (id {user.id}).")
     finally:
         # Close the pool inside the running loop, or the driver complains at exit.
-        await get_engine().dispose()
-
-
-async def reset_password(email: str, password: str) -> None:
-    try:
-        async with get_sessionmaker()() as session:
-            user = await users.get_by_email(session, email)
-            if user is None:
-                raise users.UserError("No user with this email.")
-            await users.set_password(session, user, password)
-            print(f"Password updated for {user.email}.")
-    finally:
         await get_engine().dispose()
 
 
@@ -57,13 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         password = _password()
-        match args.command:
-            case "create-admin":
-                asyncio.run(create_user(args.email, password, Role.ADMIN))
-            case "create-user":
-                asyncio.run(create_user(args.email, password, Role.USER))
-            case _:
-                asyncio.run(reset_password(args.email, password))
+        asyncio.run(run(args.command, args.email, password))
     except DatabaseNotConfiguredError:
         print("DATABASE_URL is not set.", file=sys.stderr)
         return 1
