@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
-from app.api import chat, health
+from app.api import admin, chat, health
 
 logging.basicConfig(level=logging.INFO)
 
@@ -26,6 +26,7 @@ def create_app(static_dir: Path = STATIC_DIR) -> FastAPI:
 
     app.include_router(health.router, prefix="/api")
     app.include_router(chat.router, prefix="/api")
+    app.include_router(admin.router, prefix="/api")
 
     @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
     async def _api_not_found(path: str) -> None:

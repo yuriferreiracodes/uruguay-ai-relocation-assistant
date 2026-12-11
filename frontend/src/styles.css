@@ -171,3 +171,74 @@ h2 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; margin: 1.75
   .dots span { animation: pulse 1.2s infinite ease-in-out !important; }
 }
 @keyframes pulse { 0%, 30%, 100% { opacity: 0.3; } 15% { opacity: 1; } }
+
+/* ===== Admin: /costs-control. Plain internal-tool look: solid background, thin borders,
+   small radii, no shadows or motion. Scoped to the panel; the chat keeps its own style. ===== */
+body:has(.costs-page) { background: #f8f9fa; }
+.costs-page {
+  --muted: #5f6368;
+  --line: #e3e5e8;
+  gap: 1.25rem;
+  font-size: 1.0625rem;
+  animation: none;
+}
+.costs-login { justify-content: center; max-width: 480px; }
+.costs-page h1 { font-size: 1.4rem; letter-spacing: -0.01em; }
+.costs-page h2 { font-size: 0.95rem; margin: 0 0 0.5rem; }
+.costs-page .btn { border-radius: 6px; border-color: var(--line); }
+.costs-page .error { margin: 0; border-radius: 6px; }
+.costs-page code { font-size: 0.85em; background: #f1f3f5; padding: 0.1em 0.35em; border-radius: 4px; }
+.token-form { margin-top: 1rem; padding-right: 0.35rem; border-radius: 8px; box-shadow: none; }
+
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.segmented button {
+  font: inherit; font-size: 0.875rem; padding: 0.35rem 0.75rem; border: 0; background: #fff;
+  color: var(--muted); cursor: pointer;
+}
+.segmented button + button { border-left: 1px solid var(--line); }
+.segmented button[aria-pressed="true"] { background: #f1f3f5; color: var(--text); font-weight: 600; }
+.segmented button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.segmented button:disabled { cursor: progress; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
+.kpi { display: flex; flex-direction: column; gap: 0.2rem; padding: 1rem 1.1rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.kpi-label { font-size: 0.875rem; color: var(--muted); }
+.kpi-value { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter { display: block; height: 4px; margin-top: 0.4rem; background: #eceef1; border-radius: 2px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--blue); }
+.meter.warn span { background: #c2410c; }
+
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; }
+.chart { margin: 0; min-width: 0; padding: 1rem 1.1rem 0.6rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.chart-title { font-weight: 600; font-size: 1rem; }
+.legend { display: inline-flex; gap: 0.9rem; font-size: 0.875rem; color: var(--muted); }
+.legend-item, .tooltip-row { display: inline-flex; align-items: center; gap: 0.35rem; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.chart-body { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .grid { stroke: #eceef1; stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tooltip {
+  position: absolute; top: 0; pointer-events: none;
+  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.45rem 0.6rem;
+  background: #fff; border: 1px solid var(--line); border-radius: 6px;
+  font-size: 0.875rem; white-space: nowrap;
+}
+.tooltip b { font-weight: 600; font-variant-numeric: tabular-nums; margin-left: auto; padding-left: 0.5rem; }
+
+.setup pre { margin: 0.75rem 0 0; padding: 0.75rem 0.9rem; background: #f1f3f5; border-radius: 6px; font-size: 0.85rem; overflow-x: auto; }
+.disclaimer-note { font-size: 0.875rem; margin: 0; }
+.table-link { align-self: flex-start; font-size: 0.95rem; color: var(--blue); text-decoration: none; }
+.table-link:hover { text-decoration: underline; }
+
+/* The panel scrolls as a page instead of a fixed-height chat card. */
+@media (min-width: 760px) {
+  .card.costs-page { height: auto; min-height: 0; max-width: min(1440px, calc(100% - 4rem)); padding: 2rem 2.25rem; border-color: var(--line); border-radius: 8px; box-shadow: none; }
+  .card.costs-login { min-height: auto; max-width: 480px; }
+}
+/* Phones: one chart per row. */
+@media (max-width: 480px) {
+  .charts { grid-template-columns: 1fr; }
+}
