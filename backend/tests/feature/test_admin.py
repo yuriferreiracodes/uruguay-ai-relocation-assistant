@@ -5,9 +5,11 @@ import pytest
 
 from app.admin.costs import CostsService
 from app.api.admin import get_costs_service
+from app.api.chat import get_chat_service
 from app.config import get_settings
 from app.main import create_app
-from tests.conftest import openai_mock
+from app.services.chat_service import ChatService
+from tests.conftest import FakeLLM, FakeRetriever, openai_mock
 
 
 async def make_client(service: CostsService) -> AsyncIterator[httpx.AsyncClient]:
@@ -82,3 +84,20 @@ async def test_endpoint_period(admin_env: None) -> None:
         assert r.json()["period_days"] == 7
         assert len(r.json()["days"]) == 7
         assert (await c.get("/api/admin/costs?days=10", headers=AUTH)).status_code == 422
+
+
+async def test_admin_requests_do_not_use_up_the_chat_limit(
+    admin_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RATE_LIMIT_REQUESTS", "2")
+    get_settings.cache_clear()
+    app = create_app()
+    app.dependency_overrides[get_costs_service] = lambda: CostsService(get_settings())
+    chat = ChatService(get_settings(), FakeLLM(), FakeRetriever())  # type: ignore[arg-type]
+    app.dependency_overrides[get_chat_service] = lambda: chat
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        for _ in range(3):
+            await c.get("/api/admin/costs", headers=AUTH)
+        r = await c.post("/api/chat", json={"language": "en", "message": "Uruguay?"})
+        assert r.status_code == 200
