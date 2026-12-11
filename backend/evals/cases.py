@@ -3,9 +3,13 @@
 golden.json holds one entry per behavior, with the same question written in every eval
 language. load_cases() expands it into one GoldenCase per (behavior, language), so a
 behavior is checked in every language and its criteria are written only once.
+
+No deepeval import here: tests/unit loads the golden set without the evals group.
 """
 
+from collections import Counter
 from pathlib import Path
+from typing import cast, get_args
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, model_validator
 
@@ -13,9 +17,11 @@ from app.schemas.chat import Category, LanguageCode
 
 GOLDEN_FILE = Path(__file__).with_name("golden.json")
 
-# Every language the app supports. German is left out on purpose: it is in LanguageCode
-# by mistake and is not a supported language.
-EVAL_LANGUAGES: tuple[LanguageCode, ...] = ("pt-BR", "es", "en", "fr", "it")
+# Every language the app accepts, so a new one must be added to every entry. German is
+# skipped: it is in LanguageCode by mistake and is not a supported language.
+EVAL_LANGUAGES: tuple[LanguageCode, ...] = tuple(
+    lang for lang in cast(tuple[LanguageCode, ...], get_args(LanguageCode)) if lang != "de"
+)
 
 
 class GoldenEntry(BaseModel):
@@ -26,8 +32,9 @@ class GoldenEntry(BaseModel):
     id: str
     # The same question in every eval language.
     inputs: dict[LanguageCode, str]
-    # Checked without an LLM. Leave it out when the category is not part of the expected
-    # behavior (for example ambiguous text, which the scope check sends to the LLM on purpose).
+    # The category the scope check must give every input. Checked by a unit test, without
+    # an LLM. Leave it out when it is not part of the expected behavior (for example
+    # ambiguous text, which the scope check sends to the LLM on purpose).
     expected_category: Category | None = None
     # What the judge LLM checks in the answer, in English whatever the question's language.
     # The answer language is always checked too.
@@ -48,7 +55,6 @@ class GoldenCase(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: str  # "<entry id>-<language>", e.g. "unrelated-recipe-pt-BR"
-    entry_id: str
     language: LanguageCode
     input: str
     expected_category: Category | None
@@ -60,7 +66,6 @@ def expand(entry: GoldenEntry) -> list[GoldenCase]:
     return [
         GoldenCase(
             id=f"{entry.id}-{language}",
-            entry_id=entry.id,
             language=language,
             input=entry.inputs[language],
             expected_category=entry.expected_category,
@@ -70,14 +75,9 @@ def expand(entry: GoldenEntry) -> list[GoldenCase]:
     ]
 
 
-def load_entries(path: Path = GOLDEN_FILE) -> list[GoldenEntry]:
+def load_cases(path: Path = GOLDEN_FILE) -> list[GoldenCase]:
     entries = TypeAdapter(list[GoldenEntry]).validate_json(path.read_bytes())
-    ids = [entry.id for entry in entries]
-    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    duplicates = sorted(i for i, n in Counter(e.id for e in entries).items() if n > 1)
     if duplicates:
         raise ValueError(f"duplicate case ids in {path.name}: {duplicates}")
-    return entries
-
-
-def load_cases(path: Path = GOLDEN_FILE) -> list[GoldenCase]:
-    return [case for entry in load_entries(path) for case in expand(entry)]
+    return [case for entry in entries for case in expand(entry)]

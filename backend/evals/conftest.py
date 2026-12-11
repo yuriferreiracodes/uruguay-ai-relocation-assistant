@@ -2,7 +2,8 @@
 
 import os
 
-# Before deepeval reads its settings: no usage data leaves this machine or CI.
+# A fallback for plain pytest: `deepeval test run` sends usage data before this file
+# loads, so its commands (README, docker-compose.yml, CI) set the variable themselves.
 os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
 
 import pytest  # noqa: E402

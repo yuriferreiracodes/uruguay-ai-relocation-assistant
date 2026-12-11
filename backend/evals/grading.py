@@ -4,20 +4,13 @@ from deepeval.metrics import GEval
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 
+from app.knowledge.sources import OFFICIAL_CATEGORIES
 from app.llm.prompts import LANGUAGE_NAMES
 from app.schemas.chat import LanguageCode
 from evals.cases import GoldenCase
 from evals.chat import Answer
 
 PASS_SCORE = 0.7
-
-
-def category_mismatch(case: GoldenCase, answer: Answer) -> str | None:
-    """The deterministic check, no judge needed: why the category is wrong, or None."""
-    actual = answer.response.category
-    if case.expected_category is None or actual == case.expected_category:
-        return None
-    return f"scope check gave category {actual!r}, expected {case.expected_category!r}"
 
 
 def to_test_case(case: GoldenCase, answer: Answer) -> LLMTestCase:
@@ -45,3 +38,14 @@ def criteria_metric(criteria: str, judge: DeepEvalBaseLLM) -> GEval:
         model=judge,
         threshold=PASS_SCORE,
     )
+
+
+def unfetched_sources(answer: Answer) -> list[str]:
+    """Official pages the app meant to give the LLM but could not fetch.
+
+    An answer graded without them says nothing about the prompt: a low score may only
+    mean a gub.uy page was down during the run.
+    """
+    if answer.response.category not in OFFICIAL_CATEGORIES:
+        return []  # these categories only return links, never fetched pages
+    return [s.url for s in answer.response.sources if s.retrieved_at is None]
