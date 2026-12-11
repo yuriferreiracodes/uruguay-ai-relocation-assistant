@@ -14,8 +14,8 @@ services:
         sync: false
       - key: TRUST_PROXY_HEADERS
         value: "true"
-      - key: ADMIN_TOKEN
-        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
       - key: OPENAI_ADMIN_KEY
         sync: false
       - key: OPENAI_PROJECT_ID

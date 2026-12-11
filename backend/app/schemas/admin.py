@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class DailyUsage(BaseModel):
@@ -28,3 +28,12 @@ class CostsReport(BaseModel):
     remaining_usd: float | None = None
     totals: UsageTotals | None = None
     days: list[DailyUsage] = []
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(max_length=255)
+    password: str = Field(max_length=256)
+
+
+class AdminSession(BaseModel):
+    email: str

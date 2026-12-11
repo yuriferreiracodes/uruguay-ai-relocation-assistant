@@ -25,9 +25,11 @@ services:
   backend:
     image: ghcr.io/astral-sh/uv:0.12-python3.12-trixie-slim
     working_dir: /app
-    # Apply pending migrations, then start the server.
+    # Apply pending migrations, create the dev admin (admin@localhost / admin, only with
+    # APP_ENV=development), then start the server.
     command: >
       sh -c "uv run --frozen --no-dev alembic upgrade head &&
+             uv run --frozen --no-dev python -m app.cli seed-dev-admin &&
              uv run --frozen --no-dev uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     environment:
       DATABASE_URL: mysql+aiomysql://${MYSQL_USER:-app}:${MYSQL_PASSWORD:-app}@db:3306/${MYSQL_DATABASE:-uruguay_guide}

@@ -1,36 +1,87 @@
 import logging
-import secrets
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from functools import lru_cache
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.costs import CostsService, CostsUnavailableError
 from app.api.rate_limit import enforce_rate_limit
+from app.auth import sessions
+from app.auth.passwords import hash_password, verify_password
 from app.config import get_settings
-from app.schemas.admin import CostsReport
+from app.db import users
+from app.db.models import Role, User
+from app.db.session import DatabaseNotConfiguredError, get_sessionmaker
+from app.schemas.admin import AdminSession, CostsReport, LoginRequest
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 PERIODS = (7, 30, 90)  # days the panel can show
+LOGIN_FAILED = "Invalid email or password."
 
 
-async def require_admin(request: Request) -> None:
-    """Bearer ADMIN_TOKEN. Without ADMIN_TOKEN the admin API does not exist (404).
-
-    Local development (APP_ENV=development, no ADMIN_TOKEN) skips the token so the panel
-    opens straight away. The production image sets APP_ENV=production.
-    """
-    settings = get_settings()
-    token = settings.admin_token
-    if not token and settings.app_env == "development":
-        return
-    if not token:
+async def admin_db() -> AsyncIterator[AsyncSession]:
+    """The admin API needs the users table and a way to sign sessions; without them it is 404."""
+    if not sessions.configured():
         raise HTTPException(404, "Not found.")
-    given = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
-    if not secrets.compare_digest(given.encode(), token.encode()):
-        raise HTTPException(401, "Invalid admin token.")
+    try:
+        make_session = get_sessionmaker()
+    except DatabaseNotConfiguredError as exc:
+        raise HTTPException(404, "Not found.") from exc
+    async with make_session() as session:
+        yield session
+
+
+async def current_admin(request: Request, db: AsyncSession = Depends(admin_db)) -> User:
+    user_id = sessions.read_token(request.cookies.get(sessions.COOKIE_NAME, ""))
+    user = await db.get(User, user_id) if user_id is not None else None
+    if user is None or not user.is_active or user.role != Role.ADMIN:
+        raise HTTPException(401, "Not signed in.")
+    return user
+
+
+@lru_cache
+def _dummy_hash() -> str:
+    return hash_password("not a real password, only used for timing")
+
+
+# Rate limited per IP, so passwords cannot be brute-forced.
+@router.post("/admin/login", dependencies=[Depends(enforce_rate_limit)])
+async def login(
+    body: LoginRequest, response: Response, db: AsyncSession = Depends(admin_db)
+) -> AdminSession:
+    user = await users.get_by_email(db, body.email)
+    # Check a hash even for unknown emails, so the response time does not reveal which exist.
+    password_ok = verify_password(user.password_hash if user else _dummy_hash(), body.password)
+    if user is None or not password_ok or not user.is_active or user.role != Role.ADMIN:
+        raise HTTPException(401, LOGIN_FAILED)
+
+    user.last_login_at = datetime.now(UTC)
+    await db.commit()
+    response.set_cookie(
+        sessions.COOKIE_NAME,
+        sessions.create_token(user.id),
+        max_age=sessions.TTL_SECONDS,
+        path=sessions.COOKIE_PATH,
+        httponly=True,  # not readable from JavaScript
+        samesite="strict",  # not sent by other sites, so no CSRF
+        secure=get_settings().app_env != "development",  # local dev runs on plain http
+    )
+    return AdminSession(email=user.email)
+
+
+@router.post("/admin/logout", status_code=204)
+async def logout(response: Response) -> None:
+    response.delete_cookie(sessions.COOKIE_NAME, path=sessions.COOKIE_PATH)
+
+
+@router.get("/admin/me", dependencies=[Depends(enforce_rate_limit)])
+async def me(admin: User = Depends(current_admin)) -> AdminSession:
+    return AdminSession(email=admin.email)
 
 
 @lru_cache
@@ -41,8 +92,7 @@ def get_costs_service() -> CostsService:
 @router.get(
     "/admin/costs",
     response_model=CostsReport,
-    # Rate limit first, so the token cannot be brute-forced.
-    dependencies=[Depends(enforce_rate_limit), Depends(require_admin)],
+    dependencies=[Depends(enforce_rate_limit), Depends(current_admin)],
 )
 async def costs(days: int = 30, service: CostsService = Depends(get_costs_service)) -> CostsReport:
     if days not in PERIODS:

@@ -7,6 +7,7 @@ import os
 import sys
 from collections.abc import Sequence
 
+from app.config import get_settings
 from app.db import users
 from app.db.models import Role
 from app.db.session import DatabaseNotConfiguredError, get_engine, get_sessionmaker
@@ -30,6 +31,16 @@ async def run(command: str, email: str, password: str) -> None:
         await get_engine().dispose()
 
 
+async def seed_dev_admin() -> None:
+    try:
+        async with get_sessionmaker()() as session:
+            created = await users.ensure_dev_admin(session)
+        state = "Created" if created else "Already have"
+        print(f"{state} the development admin {users.DEV_ADMIN_EMAIL}.")
+    finally:
+        await get_engine().dispose()
+
+
 def _password() -> str:
     # ADMIN_PASSWORD is for scripts. Interactive use prompts, so it stays out of shell history.
     if given := os.environ.get("ADMIN_PASSWORD"):
@@ -49,9 +60,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         ("reset-password", "set a new password for an existing user"),
     ):
         commands.add_parser(name, help=help_text).add_argument("email")
+    commands.add_parser(
+        "seed-dev-admin", help="development only: create admin@localhost with password admin"
+    )
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "seed-dev-admin":
+            # Never in production: a known password there would open the admin panel.
+            if get_settings().app_env != "development":
+                print("Skipped: seed-dev-admin only runs with APP_ENV=development.")
+                return 0
+            asyncio.run(seed_dev_admin())
+            return 0
         password = _password()
         asyncio.run(run(args.command, args.email, password))
     except DatabaseNotConfiguredError:

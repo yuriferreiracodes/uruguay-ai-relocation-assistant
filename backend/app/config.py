@@ -33,8 +33,8 @@ class Settings:
     trust_proxy_headers: bool
     retrieval_timeout_seconds: int
     retrieval_cache_ttl_seconds: int
-    # Admin cost panel (/costs-control). Disabled unless ADMIN_TOKEN is set.
-    admin_token: str = field(repr=False)
+    # Signs admin login cookies. Required in production; development has a fixed fallback.
+    session_secret: str = field(repr=False)
     openai_admin_key: str = field(repr=False)
     openai_project_id: str
     monthly_budget_usd: float | None
@@ -45,7 +45,7 @@ class Settings:
 @lru_cache
 def get_settings() -> Settings:
     return Settings(
-        # Defaults to production: the admin panel only skips its token in explicit development.
+        # Defaults to production: development-only shortcuts need an explicit APP_ENV.
         app_env=os.environ.get("APP_ENV", "production"),
         llm_api_key=os.environ.get("LLM_API_KEY", ""),
         llm_base_url=os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1"),
@@ -59,7 +59,7 @@ def get_settings() -> Settings:
         trust_proxy_headers=_bool("TRUST_PROXY_HEADERS"),
         retrieval_timeout_seconds=_int("RETRIEVAL_TIMEOUT_SECONDS", 5),
         retrieval_cache_ttl_seconds=_int("RETRIEVAL_CACHE_TTL_SECONDS", 21600),
-        admin_token=os.environ.get("ADMIN_TOKEN", ""),
+        session_secret=os.environ.get("SESSION_SECRET", ""),
         openai_admin_key=os.environ.get("OPENAI_ADMIN_KEY", ""),
         openai_project_id=os.environ.get("OPENAI_PROJECT_ID", ""),
         monthly_budget_usd=_float("MONTHLY_BUDGET_USD"),

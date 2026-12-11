@@ -124,7 +124,7 @@ def openai_mock(calls: list[httpx.Request], status: int = 200) -> httpx.MockTran
 @pytest.fixture
 def admin_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "production")
-    monkeypatch.setenv("ADMIN_TOKEN", "admin-secret")
+    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
     monkeypatch.setenv("OPENAI_ADMIN_KEY", "sk-admin-test")
     monkeypatch.setenv("MONTHLY_BUDGET_USD", "10")
     get_settings.cache_clear()

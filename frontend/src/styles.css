@@ -188,7 +188,79 @@ body:has(.costs-page) { background: #f8f9fa; }
 .costs-page .btn { border-radius: 6px; border-color: var(--line); }
 .costs-page .error { margin: 0; border-radius: 6px; }
 .costs-page code { font-size: 0.85em; background: #f1f3f5; padding: 0.1em 0.35em; border-radius: 4px; }
-.token-form { margin-top: 1rem; padding-right: 0.35rem; border-radius: 8px; box-shadow: none; }
+
+/* ===== Admin: /admin sign-in. A centered card on a flat background: no gradients or motion. ===== */
+body:has(.admin-login) { background: #f8fafc; background-image: none; }
+.admin-login {
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --heading: #0f172a;
+  --secondary: #64748b;
+  --edge: #e2e8f0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  color: var(--heading);
+}
+.admin-login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px;
+  background: #fff;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+.admin-login-brand {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 20px; font-size: 0.875rem; font-weight: 500; color: var(--secondary);
+}
+.admin-login-logo { width: 22px; height: auto; border-radius: 3px; box-shadow: 0 0 0 1px var(--edge); }
+.admin-login h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--heading); }
+.admin-login-subtitle { margin: 6px 0 0; font-size: 0.9375rem; color: var(--secondary); }
+
+.admin-login-form { display: flex; flex-direction: column; gap: 16px; margin-top: 28px; }
+.admin-field { display: flex; flex-direction: column; gap: 6px; }
+.admin-field label { font-size: 0.875rem; font-weight: 500; color: var(--heading); }
+.admin-field input {
+  width: 100%; height: 44px; padding: 0 12px;
+  font: inherit; font-size: 0.9375rem; color: var(--heading);
+  background: #fff; border: 1px solid var(--edge); border-radius: 8px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.admin-field input::placeholder { color: #94a3b8; }
+.admin-field input:hover { border-color: #cbd5e1; }
+.admin-field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+
+.admin-password { position: relative; }
+.admin-password input { padding-right: 44px; }
+.admin-password-toggle {
+  position: absolute; top: 0; right: 0; width: 44px; height: 44px;
+  display: grid; place-items: center; padding: 0;
+  color: var(--secondary); background: none; border: 0; border-radius: 8px; cursor: pointer;
+}
+.admin-password-toggle:hover { color: var(--heading); }
+.admin-password-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; }
+
+.admin-login-error {
+  margin: 0; padding: 10px 12px; font-size: 0.875rem;
+  color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;
+}
+/* 16px from the gap plus 8px: 24px between the last field (or the error) and the button. */
+.admin-login-submit {
+  height: 44px; margin-top: 8px;
+  font: inherit; font-size: 0.9375rem; font-weight: 500; color: #fff;
+  background: var(--primary); border: 0; border-radius: 8px; cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.admin-login-submit:hover:not(:disabled) { background: var(--primary-hover); }
+.admin-login-submit:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-login-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+
+@media (max-width: 480px) {
+  .admin-login-card { padding: 24px; }
+}
 
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .segmented button {
