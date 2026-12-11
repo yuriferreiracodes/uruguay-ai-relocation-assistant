@@ -36,6 +36,12 @@ function usd(n: number): string {
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const shortDate = (iso: string) => dayFormat.format(new Date(`${iso}T00:00:00Z`));
 
+// The period lives in the URL (?days=7), so a reload or a shared link keeps it.
+function readDays(): Period {
+  const n = Number(new URLSearchParams(window.location.search).get("days"));
+  return PERIODS.find((p) => p === n) ?? 30;
+}
+
 function Kpi({ label, value, children }: { label: string; value: string; children: ReactNode }) {
   return (
     <div className="kpi">
@@ -67,7 +73,7 @@ export default function CostsPage() {
 function CostsDashboard() {
   const [token, setToken] = useState(readToken);
   const [draft, setDraft] = useState("");
-  const [days, setDays] = useState<Period>(30);
+  const [days, setDays] = useState<Period>(readDays);
   const [report, setReport] = useState<CostsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,6 +111,13 @@ function CostsDashboard() {
   useEffect(() => {
     void load(token, days);
   }, [token, days, load]);
+
+  // replaceState: switching the period does not add browser history entries.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("days", String(days));
+    window.history.replaceState(null, "", url);
+  }, [days]);
 
   function signIn(e: FormEvent) {
     e.preventDefault();
