@@ -1,12 +1,13 @@
 import httpx
 import pytest
 
+from app.schemas.chat import LANGUAGES, LanguageCode
 from tests.conftest import FakeLLM, chat_body
 
 
-@pytest.mark.parametrize("language", ["pt-BR", "es", "en", "fr", "de", "it"])
+@pytest.mark.parametrize("language", LANGUAGES)
 async def test_language_passed_to_llm(
-    client: httpx.AsyncClient, llm: FakeLLM, language: str
+    client: httpx.AsyncClient, llm: FakeLLM, language: LanguageCode
 ) -> None:
     r = await client.post("/api/chat", json=chat_body(language=language))
     assert r.status_code == 200

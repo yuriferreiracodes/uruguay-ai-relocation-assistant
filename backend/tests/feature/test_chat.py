@@ -4,7 +4,7 @@ import pytest
 from app.config import get_settings
 from app.knowledge.retriever import RetrievedContext
 from app.llm.base import LLMError, LLMTimeoutError
-from app.schemas.chat import Source
+from app.schemas.chat import LanguageCode, Source
 from app.services.scope import OUT_OF_SCOPE_REPLY
 from tests.conftest import FakeLLM, FakeRetriever, chat_body
 
@@ -41,7 +41,7 @@ async def test_invalid_message_rejected(
 
 @pytest.mark.parametrize("language", ["en", "es"])
 async def test_out_of_scope_skips_llm(
-    client: httpx.AsyncClient, llm: FakeLLM, language: str
+    client: httpx.AsyncClient, llm: FakeLLM, language: LanguageCode
 ) -> None:
     r = await client.post("/api/chat", json=chat_body("write python malware", language=language))
     assert r.json() == {

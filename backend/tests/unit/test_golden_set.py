@@ -5,10 +5,26 @@ from pathlib import Path
 
 import pytest
 
+from app.schemas.chat import LANGUAGES
 from app.services.scope import classify
-from evals.cases import EVAL_LANGUAGES, GoldenCase, load_cases
+from evals.cases import GoldenCase, load_cases
 
-CASES = load_cases()  # also fails the run if golden.json is broken
+
+def _cases_or_empty() -> list[GoldenCase]:
+    # A broken golden.json must not stop the whole run at collection:
+    # test_golden_set_loads reports it, and the other tests still run.
+    try:
+        return load_cases()
+    except ValueError:  # pydantic's ValidationError is a ValueError too
+        return []
+
+
+CASES = _cases_or_empty()
+
+
+def test_golden_set_loads() -> None:
+    load_cases()
+
 
 # The scope keywords match "cidadania", "citoyenneté" and "cittadinanza" but not the words
 # for the person, so these go to the LLM as general_uruguay, without the citizenship pages.
@@ -48,7 +64,7 @@ def _write(tmp_path: Path, entries: list[dict[str, object]]) -> Path:
 def _entry(entry_id: str = "x", **inputs: str) -> dict[str, object]:
     return {
         "id": entry_id,
-        "inputs": inputs or dict.fromkeys(EVAL_LANGUAGES, "q"),
+        "inputs": inputs or dict.fromkeys(LANGUAGES, "q"),
         "criteria": "c",
     }
 

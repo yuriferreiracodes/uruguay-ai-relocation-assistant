@@ -6,17 +6,20 @@ import fr from "./fr.json";
 import it from "./it.json";
 import ptBR from "./pt-BR.json";
 
-export type LanguageCode = "pt-BR" | "es" | "en" | "fr" | "de" | "it";
-export type Translations = typeof en;
-
-export const LANGUAGES: { code: LanguageCode; name: string; flag: Country }[] = [
+// The frontend's one list of languages: LanguageCode comes from it, and `translations`
+// must then have exactly these keys. It must match LanguageCode in
+// backend/app/schemas/chat.py: backend/tests/unit/test_languages.py checks it.
+export const LANGUAGES = [
   { code: "pt-BR", name: "Português", flag: "br" },
   { code: "es", name: "Español", flag: "es" },
   { code: "en", name: "English", flag: "gb" },
   { code: "fr", name: "Français", flag: "fr" },
   { code: "de", name: "Deutsch", flag: "de" },
   { code: "it", name: "Italiano", flag: "it" },
-];
+] as const satisfies readonly { code: string; name: string; flag: Country }[];
+
+export type LanguageCode = (typeof LANGUAGES)[number]["code"];
+export type Translations = typeof en;
 
 const translations: Record<LanguageCode, Translations> = {
   "pt-BR": ptBR,
@@ -28,6 +31,3 @@ const translations: Record<LanguageCode, Translations> = {
 };
 
 export const t = (language: LanguageCode): Translations => translations[language];
-
-export const isLanguageCode = (value: unknown): value is LanguageCode =>
-  LANGUAGES.some((l) => l.code === value);

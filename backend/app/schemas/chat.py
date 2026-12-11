@@ -1,10 +1,15 @@
-from typing import Literal
+from typing import Literal, cast, get_args
 
 from pydantic import BaseModel, Field, field_validator
 
 from app.config import get_settings
 
+# The backend's one list of supported languages. The frontend has one too, LANGUAGES in
+# frontend/src/i18n/index.ts, and tests/unit/test_languages.py keeps every per-language
+# map and file equal to it. To add a language, add it here and there, then run the tests:
+# they name each place that still needs it.
 LanguageCode = Literal["pt-BR", "es", "en", "fr", "de", "it"]
+LANGUAGES = cast(tuple[LanguageCode, ...], get_args(LanguageCode))
 
 Category = Literal[
     "nationality",

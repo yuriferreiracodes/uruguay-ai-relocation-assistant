@@ -15,8 +15,10 @@ All styles live in `frontend/src/styles.css` and icons are small inline SVGs, wi
 ## Languages
 
 - The app has six languages: pt-BR, es, en, fr, de, it.
+- The list lives in two places only: `LanguageCode` in `backend/app/schemas/chat.py` and `LANGUAGES` in `frontend/src/i18n/index.ts`. Do not write the list anywhere else in the code: use these.
 - Every language is in every place: the UI texts, the API, the prompt, the scope keywords and the golden set.
 - When you add a text, add it in all six languages.
+- To add a language, add it to the two lists and run the tests. `tests/unit/test_languages.py` and the golden set tests name every place that still needs it.
 
 ## Before a pull request
 

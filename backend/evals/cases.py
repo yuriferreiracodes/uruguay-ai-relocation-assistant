@@ -9,16 +9,12 @@ No deepeval import here: tests/unit loads the golden set without the evals group
 
 from collections import Counter
 from pathlib import Path
-from typing import cast, get_args
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, model_validator
 
-from app.schemas.chat import Category, LanguageCode
+from app.schemas.chat import LANGUAGES, Category, LanguageCode
 
 GOLDEN_FILE = Path(__file__).with_name("golden.json")
-
-# Every language the app accepts, so a new one must be added to every entry.
-EVAL_LANGUAGES = cast(tuple[LanguageCode, ...], get_args(LanguageCode))
 
 
 class GoldenEntry(BaseModel):
@@ -39,8 +35,8 @@ class GoldenEntry(BaseModel):
 
     @model_validator(mode="after")
     def _every_eval_language(self) -> "GoldenEntry":
-        missing = [lang for lang in EVAL_LANGUAGES if lang not in self.inputs]
-        extra = [lang for lang in self.inputs if lang not in EVAL_LANGUAGES]
+        missing = [lang for lang in LANGUAGES if lang not in self.inputs]
+        extra = [lang for lang in self.inputs if lang not in LANGUAGES]
         if missing or extra:
             raise ValueError(f"{self.id}: missing languages {missing}, unexpected {extra}")
         return self
@@ -59,7 +55,7 @@ class GoldenCase(BaseModel):
 
 
 def expand(entry: GoldenEntry) -> list[GoldenCase]:
-    """One case per eval language, in EVAL_LANGUAGES order."""
+    """One case per supported language, in LANGUAGES order."""
     return [
         GoldenCase(
             id=f"{entry.id}-{language}",
@@ -68,7 +64,7 @@ def expand(entry: GoldenEntry) -> list[GoldenCase]:
             expected_category=entry.expected_category,
             criteria=entry.criteria,
         )
-        for language in EVAL_LANGUAGES
+        for language in LANGUAGES
     ]
 
 

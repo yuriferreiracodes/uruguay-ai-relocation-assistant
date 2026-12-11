@@ -1,8 +1,8 @@
 import re
 
-from app.schemas.chat import Category
+from app.schemas.chat import Category, LanguageCode
 
-# Lowercase substrings, multilingual (pt/es/en/fr/de/it). Order = priority.
+# Lowercase substrings, in every supported language. Order = priority.
 CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "nationality": (
         "nationality",
@@ -275,7 +275,7 @@ UNRELATED_KEYWORDS = (
     "jailbreak",
 )
 
-OUT_OF_SCOPE_REPLY = {
+OUT_OF_SCOPE_REPLY: dict[LanguageCode, str] = {
     "pt-BR": "Este assistente é focado no Uruguai, na mudança para o país e na vida no Uruguai.",
     "es": "Este asistente está enfocado en Uruguay, la mudanza al país y la vida en Uruguay.",
     "en": "This assistant is focused on Uruguay, relocation and life in Uruguay.",

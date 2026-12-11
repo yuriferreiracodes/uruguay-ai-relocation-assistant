@@ -3,7 +3,7 @@ import httpx
 from app.config import Settings
 from app.llm.base import LLMError, LLMResponse, LLMTimeoutError
 from app.llm.prompts import build_system_prompt
-from app.schemas.chat import ChatMessage
+from app.schemas.chat import ChatMessage, LanguageCode
 
 
 class OpenAICompatibleClient:
@@ -16,7 +16,7 @@ class OpenAICompatibleClient:
     async def answer(
         self,
         message: str,
-        language: str,
+        language: LanguageCode,
         history: list[ChatMessage],
         context: str | None = None,
     ) -> LLMResponse:

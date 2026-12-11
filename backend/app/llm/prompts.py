@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 
-LANGUAGE_NAMES = {
+from app.schemas.chat import LanguageCode
+
+LANGUAGE_NAMES: dict[LanguageCode, str] = {
     "pt-BR": "Portuguese (Brazil)",
     "es": "Spanish",
     "en": "English",
@@ -35,9 +37,11 @@ Official sources are listed under your answer by the app, so never repeat the li
 links yourself."""
 
 
-def build_system_prompt(language: str, context: str | None, today: str | None = None) -> str:
+def build_system_prompt(
+    language: LanguageCode, context: str | None, today: str | None = None
+) -> str:
     prompt = _SYSTEM_PROMPT.format(
-        language=LANGUAGE_NAMES.get(language, "English"),
+        language=LANGUAGE_NAMES[language],
         today=today or datetime.now(UTC).strftime("%Y-%m-%d"),
     )
     if context:
