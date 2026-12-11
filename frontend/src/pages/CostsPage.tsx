@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AdminError, type CostsReport, fetchCosts, logout, type Period, PERIODS } from "../api/admin";
 import ColumnChart from "../components/ColumnChart";
+import { RefreshIcon, SignOutIcon } from "../components/Icons";
 
 // Validated pair (CVD-safe, >= 3:1 on white): input = blue, output = lighter steel blue.
 const INPUT = { key: "input", label: "Input", color: "#2f5fd0" };
@@ -125,10 +126,12 @@ function CostsDashboard() {
               </button>
             ))}
           </div>
-          <button className="btn small" onClick={() => void load(days)} disabled={loading}>
+          <button className="btn small with-icon" onClick={() => void load(days)} disabled={loading}>
+            <RefreshIcon />
             {loading ? "Loading…" : "Refresh"}
           </button>
-          <button className="btn small" onClick={() => void signOut()}>
+          <button className="btn small with-icon" onClick={() => void signOut()}>
+            <SignOutIcon />
             Sign out
           </button>
         </div>
