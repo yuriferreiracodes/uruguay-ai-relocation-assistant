@@ -55,6 +55,8 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 source = ["app"]
+# SQLAlchemy's async API runs database calls in greenlets; trace them too.
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 fail_under = 90

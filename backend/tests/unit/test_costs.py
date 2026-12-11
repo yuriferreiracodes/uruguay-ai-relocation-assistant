@@ -39,7 +39,7 @@ async def test_report_aggregates_usage_and_costs(admin_env: None) -> None:
 
 
 async def test_not_configured_without_admin_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ADMIN_TOKEN", "admin-secret")
+    monkeypatch.delenv("OPENAI_ADMIN_KEY", raising=False)
     get_settings.cache_clear()
     report = await CostsService(get_settings()).report(today=TODAY)
     assert report.configured is False

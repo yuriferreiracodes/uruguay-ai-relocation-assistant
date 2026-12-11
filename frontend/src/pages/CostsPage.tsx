@@ -1,29 +1,11 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
-import { AdminError, type CostsReport, fetchCosts, type Period, PERIODS } from "../api/admin";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { AdminError, type CostsReport, fetchCosts, logout, type Period, PERIODS } from "../api/admin";
 import ColumnChart from "../components/ColumnChart";
 
-const TOKEN_KEY = "uruguay-guide-admin-token";
 // Validated pair (CVD-safe, >= 3:1 on white): input = blue, output = lighter steel blue.
 const INPUT = { key: "input", label: "Input", color: "#2f5fd0" };
 const OUTPUT = { key: "output", label: "Output", color: "#7290d4" };
 const COST = { key: "cost", label: "Cost", color: "#2f5fd0" };
-
-// The token only lives in this tab (sessionStorage) and goes to our own API.
-function readToken(): string {
-  try {
-    return sessionStorage.getItem(TOKEN_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-function writeToken(token: string | null): void {
-  try {
-    if (token) sessionStorage.setItem(TOKEN_KEY, token);
-    else sessionStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // storage unavailable: the token stays in memory for this visit
-  }
-}
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat("en-US");
@@ -71,47 +53,35 @@ export default function CostsPage() {
 }
 
 function CostsDashboard() {
-  const [token, setToken] = useState(readToken);
-  const [draft, setDraft] = useState("");
   const [days, setDays] = useState<Period>(readDays);
   const [report, setReport] = useState<CostsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  // Only shown when the API asks for a token (production, or ADMIN_TOKEN set).
-  const [needsLogin, setNeedsLogin] = useState(false);
 
-  const load = useCallback(async (auth: string, period: Period) => {
+  const load = useCallback(async (period: Period) => {
     setLoading(true);
     setError(null);
     try {
-      setReport(await fetchCosts(auth, period));
-      setNeedsLogin(false);
+      setReport(await fetchCosts(period));
     } catch (e) {
-      if (e instanceof AdminError && (e.status === 401 || e.status === 404)) {
-        // Only forget the stored token: clearing the state would refetch without it
-        // and wipe the "Invalid admin token" message.
-        writeToken(null);
-        setReport(null);
-        setNeedsLogin(true);
-        setError(
-          e.status === 404
-            ? "The admin panel is disabled (ADMIN_TOKEN not set)."
-            : auth
-              ? "Invalid admin token."
-              : null,
-        );
-      } else {
-        setError("Could not load usage. Try again in a moment.");
+      if (e instanceof AdminError && e.status === 401) {
+        // Not signed in (or the session expired): go to the login page.
+        window.location.replace("/admin");
+        return;
       }
+      setError(
+        e instanceof AdminError && e.status === 404
+          ? "The admin panel is not available (no database configured)."
+          : "Could not load usage. Try again in a moment.",
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Try straight away: locally there is no token to ask for.
   useEffect(() => {
-    void load(token, days);
-  }, [token, days, load]);
+    void load(days);
+  }, [days, load]);
 
   // replaceState: switching the period does not add browser history entries.
   useEffect(() => {
@@ -120,42 +90,12 @@ function CostsDashboard() {
     window.history.replaceState(null, "", url);
   }, [days]);
 
-  function signIn(e: FormEvent) {
-    e.preventDefault();
-    const value = draft.trim();
-    if (!value) return;
-    writeToken(value);
-    setDraft("");
-    setToken(value);
-  }
-
-  function signOut() {
-    writeToken(null);
-    setToken("");
-    setReport(null);
-  }
-
-  if (needsLogin) {
-    return (
-      <main className="card costs-page costs-login">
-        <h1>Usage &amp; Costs</h1>
-        <p className="muted">Enter the admin token to see token usage and spend.</p>
-        <form className="composer token-form" onSubmit={signIn}>
-          <input
-            type="password"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Admin token"
-            aria-label="Admin token"
-            autoComplete="current-password"
-          />
-          <button className="btn small" type="submit" disabled={!draft.trim()}>
-            Open
-          </button>
-        </form>
-        {error && <p className="error" role="alert">{error}</p>}
-      </main>
-    );
+  async function signOut() {
+    try {
+      await logout();
+    } finally {
+      window.location.assign("/admin");
+    }
   }
 
   const totals = report?.totals;
@@ -185,14 +125,12 @@ function CostsDashboard() {
               </button>
             ))}
           </div>
-          <button className="btn small" onClick={() => void load(token, days)} disabled={loading}>
+          <button className="btn small" onClick={() => void load(days)} disabled={loading}>
             {loading ? "Loading…" : "Refresh"}
           </button>
-          {token && (
-            <button className="btn small" onClick={signOut}>
-              Sign out
-            </button>
-          )}
+          <button className="btn small" onClick={() => void signOut()}>
+            Sign out
+          </button>
         </div>
       </header>
 

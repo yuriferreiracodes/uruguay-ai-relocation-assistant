@@ -45,3 +45,24 @@ async def set_password(session: AsyncSession, user: User, password: str) -> None
     _check_password(password)
     user.password_hash = hash_password(password)
     await session.commit()
+
+
+# Local development only (see `python -m app.cli seed-dev-admin`). The short password is on
+# purpose, so it skips the length check; production admins come from `create-admin`.
+DEV_ADMIN_EMAIL = "admin@localhost"
+DEV_ADMIN_PASSWORD = "admin"
+
+
+async def ensure_dev_admin(session: AsyncSession) -> bool:
+    """Create admin@localhost / admin if it is missing. True when it was created."""
+    if await get_by_email(session, DEV_ADMIN_EMAIL) is not None:
+        return False
+    session.add(
+        User(
+            email=DEV_ADMIN_EMAIL,
+            password_hash=hash_password(DEV_ADMIN_PASSWORD),
+            role=Role.ADMIN.value,
+        )
+    )
+    await session.commit()
+    return True

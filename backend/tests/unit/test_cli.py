@@ -130,3 +130,30 @@ def test_no_terminal_and_no_password(database: str, monkeypatch: MP, capsys: Cap
     monkeypatch.setattr(cli.getpass, "getpass", no_input)
     assert cli.main(["create-admin", "boss@example.com"]) == 1
     assert "Set ADMIN_PASSWORD" in capsys.readouterr().err
+
+
+def test_seed_dev_admin_once(database: str, monkeypatch: MP, capsys: Capsys) -> None:
+    monkeypatch.setenv("APP_ENV", "development")
+    get_settings.cache_clear()
+    assert cli.main(["seed-dev-admin"]) == 0
+    assert "Created the development admin admin@localhost" in capsys.readouterr().out
+    user = _find("admin@localhost")
+    assert user is not None
+    assert user.role == Role.ADMIN
+    # Stored as an Argon2id hash, never as plain text.
+    assert user.password_hash != "admin"
+    assert user.password_hash.startswith("$argon2id$")
+    assert verify_password(user.password_hash, "admin")
+    # Running it again changes nothing.
+    assert cli.main(["seed-dev-admin"]) == 0
+    assert "Already have" in capsys.readouterr().out
+
+
+def test_seed_dev_admin_never_runs_in_production(
+    database: str, monkeypatch: MP, capsys: Capsys
+) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    get_settings.cache_clear()
+    assert cli.main(["seed-dev-admin"]) == 0
+    assert "Skipped" in capsys.readouterr().out
+    assert _find("admin@localhost") is None

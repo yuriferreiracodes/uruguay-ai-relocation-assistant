@@ -188,7 +188,14 @@ body:has(.costs-page) { background: #f8f9fa; }
 .costs-page .btn { border-radius: 6px; border-color: var(--line); }
 .costs-page .error { margin: 0; border-radius: 6px; }
 .costs-page code { font-size: 0.85em; background: #f1f3f5; padding: 0.1em 0.35em; border-radius: 4px; }
-.token-form { margin-top: 1rem; padding-right: 0.35rem; border-radius: 8px; box-shadow: none; }
+.login-form { display: flex; flex-direction: column; gap: 0.85rem; margin-top: 0.5rem; }
+.login-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.875rem; color: var(--muted); }
+.login-form input {
+  font: inherit; font-size: 1rem; color: var(--text); padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line); border-radius: 6px; background: #fff;
+}
+.login-form input:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; border-color: transparent; }
+.login-form .btn { align-self: flex-start; margin-top: 0.25rem; }
 
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .segmented button {

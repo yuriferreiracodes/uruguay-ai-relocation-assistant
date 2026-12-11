@@ -6,7 +6,7 @@ from app.config import get_settings
 def test_secrets_stay_out_of_the_settings_repr(monkeypatch: pytest.MonkeyPatch) -> None:
     secrets = {
         "LLM_API_KEY": "llm-secret",
-        "ADMIN_TOKEN": "admin-secret",
+        "SESSION_SECRET": "session-secret",
         "OPENAI_ADMIN_KEY": "sk-admin-secret",
         "DATABASE_URL": "mysql://app:db-secret@db/x",
     }
