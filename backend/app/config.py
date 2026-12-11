@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 
@@ -21,7 +21,7 @@ def _bool(name: str, default: bool = False) -> bool:
 @dataclass(frozen=True)
 class Settings:
     app_env: str
-    llm_api_key: str
+    llm_api_key: str = field(repr=False)
     llm_base_url: str
     llm_model: str
     llm_timeout_seconds: int
@@ -34,12 +34,12 @@ class Settings:
     retrieval_timeout_seconds: int
     retrieval_cache_ttl_seconds: int
     # Admin cost panel (/costs-control). Disabled unless ADMIN_TOKEN is set.
-    admin_token: str
-    openai_admin_key: str
+    admin_token: str = field(repr=False)
+    openai_admin_key: str = field(repr=False)
     openai_project_id: str
     monthly_budget_usd: float | None
     # MySQL. Optional: without it the app runs as before and only the DB commands are unavailable.
-    database_url: str
+    database_url: str = field(repr=False)  # holds the database password
 
 
 @lru_cache

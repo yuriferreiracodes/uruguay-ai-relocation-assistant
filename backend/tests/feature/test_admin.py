@@ -109,3 +109,8 @@ async def test_unset_app_env_does_not_open_the_panel(monkeypatch: pytest.MonkeyP
     get_settings.cache_clear()
     async for c in make_client(CostsService(get_settings())):
         assert (await c.get("/api/admin/costs")).status_code == 404
+
+
+async def test_invalid_period_does_not_skip_the_token_check(admin_env: None) -> None:
+    async for c in make_client(CostsService(get_settings())):
+        assert (await c.get("/api/admin/costs?days=10")).status_code == 401
