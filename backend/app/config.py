@@ -43,7 +43,8 @@ class Settings:
 @lru_cache
 def get_settings() -> Settings:
     return Settings(
-        app_env=os.environ.get("APP_ENV", "development"),
+        # Defaults to production: the admin panel only skips its token in explicit development.
+        app_env=os.environ.get("APP_ENV", "production"),
         llm_api_key=os.environ.get("LLM_API_KEY", ""),
         llm_base_url=os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1"),
         llm_model=os.environ.get("LLM_MODEL", "gpt-4o-mini"),

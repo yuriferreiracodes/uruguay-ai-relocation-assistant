@@ -49,6 +49,6 @@ async def costs(days: int = 30, service: CostsService = Depends(get_costs_servic
         raise HTTPException(422, "Invalid request.")
     try:
         return await service.report(days)
-    except (CostsUnavailableError, KeyError, TypeError, ValueError) as exc:
+    except CostsUnavailableError as exc:
         logger.warning("costs report failed: %s", type(exc).__name__)
         raise HTTPException(502, "Could not read usage from the provider.") from exc

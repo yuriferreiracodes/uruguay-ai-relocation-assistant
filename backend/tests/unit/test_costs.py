@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.admin.costs import CostsService
+from app.admin.costs import CostsService, CostsUnavailableError
 from app.config import get_settings
 from tests.conftest import TODAY, openai_mock
 
@@ -65,3 +65,12 @@ async def test_long_period_asks_for_pages_the_api_accepts(admin_env: None) -> No
 
     assert len(report.days) == 90
     assert {c.url.params["limit"] for c in calls} == {"31"}
+
+
+async def test_unexpected_payload_is_a_provider_error(admin_env: None) -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [{"results": []}], "has_more": False})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with pytest.raises(CostsUnavailableError):
+        await CostsService(get_settings(), http).report(today=TODAY)

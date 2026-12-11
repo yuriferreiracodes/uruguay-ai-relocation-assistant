@@ -24,7 +24,7 @@ class CostsReport(BaseModel):
     model: str
     period_days: int
     budget_usd: float | None
-    month_to_date_usd: float | None
-    remaining_usd: float | None
-    totals: UsageTotals | None
-    days: list[DailyUsage]
+    month_to_date_usd: float | None = None
+    remaining_usd: float | None = None
+    totals: UsageTotals | None = None
+    days: list[DailyUsage] = []

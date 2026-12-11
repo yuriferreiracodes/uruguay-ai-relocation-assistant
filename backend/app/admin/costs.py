@@ -42,19 +42,22 @@ class CostsService:
 
     async def report(self, days: int = 30, today: date | None = None) -> CostsReport:
         s = self._settings
-        budget = s.monthly_budget_usd
         if not s.openai_admin_key:
             return CostsReport(
                 configured=False,
                 provider="openai",
                 model=s.llm_model,
                 period_days=days,
-                budget_usd=budget,
-                month_to_date_usd=None,
-                remaining_usd=None,
-                totals=None,
-                days=[],
+                budget_usd=s.monthly_budget_usd,
             )
+        try:
+            return await self._report(days, today)
+        except (KeyError, TypeError, ValueError) as exc:  # unexpected payload
+            raise CostsUnavailableError(type(exc).__name__) from exc
+
+    async def _report(self, days: int, today: date | None) -> CostsReport:
+        s = self._settings
+        budget = s.monthly_budget_usd
 
         today = today or datetime.now(UTC).date()
         period_start = today - timedelta(days=days - 1)

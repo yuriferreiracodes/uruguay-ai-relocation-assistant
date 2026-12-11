@@ -88,8 +88,9 @@ function CostsDashboard() {
       setNeedsLogin(false);
     } catch (e) {
       if (e instanceof AdminError && (e.status === 401 || e.status === 404)) {
+        // Only forget the stored token: clearing the state would refetch without it
+        // and wipe the "Invalid admin token" message.
         writeToken(null);
-        setToken("");
         setReport(null);
         setNeedsLogin(true);
         setError(
