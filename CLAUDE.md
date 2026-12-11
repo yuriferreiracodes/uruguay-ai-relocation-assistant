@@ -42,7 +42,7 @@ cd frontend && npm run typecheck && npm run build
 
 - The evals (`backend/evals/`) call the real LLM. They cost money.
 - Run them only when the user asks.
-- Always run them with `DEEPEVAL_TELEMETRY_OPT_OUT=1`.
+- Always run them with `DEEPEVAL_TELEMETRY_OPT_OUT=1`. Why: without it, DeepEval sends data about your runs to its company.
 
 ## Secrets
 
