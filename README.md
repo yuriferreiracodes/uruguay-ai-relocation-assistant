@@ -11,6 +11,8 @@ User → FastAPI → keyword scope check → optional official-source retrieval 
 - **Official sources** (`backend/app/knowledge/`): every in-scope answer returns `sources`. For legal categories (nationality, citizenship, residency, immigration, documents, taxes) the backend fetches a curated allowlist of `gub.uy` / `impo.com.uy` / `corteelectoral.gub.uy` pages (cached 6 h, truncated), passes them to the LLM as context and returns them with `retrieved_at`. Other categories return the matching official links only, with no fetch and no `retrieved_at` — those answers are not grounded in retrieved text. Users can never supply URLs, so there is no SSRF surface. If retrieval fails, links are still returned and the prompt tells the model to say the info must be verified.
 - **Current date**: the system prompt states today's date, so the model does not present older rules, prices or fees as current and says which year a figure refers to.
 - **Cost controls**: message ≤ 2000 chars, last 6 history messages, `max_tokens` cap, short prompt, one completion per question, 10 req/min/IP.
+- **Usage & Costs** (`/costs-control`, admin only): token usage (input/output per day) and daily spend over 7, 30 or 90 days, cost per 1K tokens, month-to-date spend and what is left of `MONTHLY_BUDGET_USD`. Data comes from the OpenAI organization Usage and Costs APIs (`backend/app/admin/costs.py`) with an admin key (`OPENAI_ADMIN_KEY`, never sent to the browser). The page and `GET /api/admin/costs` need `ADMIN_TOKEN` (Bearer); without it the API returns 404, except with `APP_ENV=development`, where it opens without a token. The budget is a reference only, it does not block requests.
+- **Database & users**: MySQL 8.4 (LTS) is part of the compose stack, reached through SQLAlchemy 2 (async, `aiomysql`) with Alembic migrations in `backend/alembic/`. It is optional: without `DATABASE_URL` the app runs exactly as before (stateless chat, no DB). There is one `users` table for every account type, with a `role` column (`admin` or `user`, plain string, so a new role needs no migration). Passwords are stored as Argon2id hashes, emails are unique and stored lowercase, timestamps are UTC. Nothing in the app reads the table yet: the costs panel still uses `ADMIN_TOKEN`, and moving it to admin logins is the next step.
 - **LLM provider**: any OpenAI-compatible `/chat/completions` API via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. The key stays on the backend.
 
 ## Run locally
@@ -21,7 +23,16 @@ docker compose up --build
 # frontend http://localhost:5173  (proxies /api)   backend http://localhost:8000
 ```
 
-Without Docker:
+`docker compose up` also starts MySQL (`db`, port 3306 on localhost only) and the backend applies pending migrations before it starts. Create the first admin (the password is asked twice and never printed; for scripts set `ADMIN_PASSWORD`):
+
+```bash
+docker compose exec backend uv run --no-dev python -m app.cli create-admin you@example.com
+# also: create-user EMAIL, reset-password EMAIL
+```
+
+The data lives in the `mysql_data` volume. `docker compose down -v` deletes it.
+
+Without Docker (point `DATABASE_URL` at any MySQL 8, then `uv run alembic upgrade head`; skip it to run without a database):
 
 ```bash
 cd backend && uv sync              # needs uv: https://docs.astral.sh/uv/
@@ -48,9 +59,11 @@ docker build -t uruguay-guide .
 docker run -p 8000:8000 --env-file .env uruguay-guide
 ```
 
+Run migrations and create admins in the same image, against your `DATABASE_URL` (`mysql://...` works too): `docker run --rm --env-file .env uruguay-guide alembic upgrade head`, then `docker run --rm -it --env-file .env uruguay-guide python -m app.cli create-admin you@example.com`. The app does not migrate on its own at startup.
+
 Multi-stage build: Node builds the React app, then Python serves `/api/*` and the static files from one container (no CORS). It honors `$PORT`.
 
-**Render**: create a Web Service from this repo (Docker runtime, free plan; `render.yaml` is provided), set `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, and `TRUST_PROXY_HEADERS=true` so rate limiting sees the real client IP. Railway works the same way. Free instances cold-start.
+**Render**: create a Web Service from this repo (Docker runtime, free plan; `render.yaml` is provided), set `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, and `TRUST_PROXY_HEADERS=true` so rate limiting sees the real client IP. Render has no managed MySQL, so for the users table point `DATABASE_URL` at an external one. Railway works the same way. Free instances cold-start.
 
 ## Notes / limits
 

@@ -39,5 +39,7 @@ def client_ip(request: Request) -> str:
 
 async def enforce_rate_limit(request: Request) -> None:
     s = get_settings()
-    if not limiter.check(client_ip(request), s.rate_limit_requests, s.rate_limit_window_seconds):
+    # One budget per route, so loading the admin panel never uses up the chat's requests.
+    key = f"{request.url.path} {client_ip(request)}"
+    if not limiter.check(key, s.rate_limit_requests, s.rate_limit_window_seconds):
         raise HTTPException(status_code=429, detail="Too many requests. Please try again soon.")
