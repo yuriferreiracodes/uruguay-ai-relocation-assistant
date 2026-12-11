@@ -1,11 +1,11 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { AdminError, type CostsReport, fetchCosts } from "../api/admin";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { AdminError, type CostsReport, fetchCosts, type Period, PERIODS } from "../api/admin";
 import ColumnChart from "../components/ColumnChart";
 
 const TOKEN_KEY = "uruguay-guide-admin-token";
-// Validated pair (colorblind-safe, >= 3:1 on white): input = blue, output = orange.
+// Validated pair (CVD-safe, >= 3:1 on white): input = blue, output = lighter steel blue.
 const INPUT = { key: "input", label: "Input", color: "#2f5fd0" };
-const OUTPUT = { key: "output", label: "Output", color: "#d0721f" };
+const OUTPUT = { key: "output", label: "Output", color: "#7290d4" };
 const COST = { key: "cost", label: "Cost", color: "#2f5fd0" };
 
 // The token only lives in this tab (sessionStorage) and goes to our own API.
@@ -32,22 +32,36 @@ function usd(n: number): string {
   const digits = Math.abs(n) >= 1 ? 2 : Math.abs(n) >= 0.01 ? 3 : 4;
   return `$${n.toFixed(digits)}`;
 }
-const shortDate = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}`; // MM/DD (US)
+// "2026-12-11" -> "Dec 11". The dates are UTC days, so format them in UTC.
+const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const shortDate = (iso: string) => dayFormat.format(new Date(`${iso}T00:00:00Z`));
+
+function Kpi({ label, value, children }: { label: string; value: string; children: ReactNode }) {
+  return (
+    <div className="kpi">
+      <span className="kpi-label">{label}</span>
+      <span className="kpi-value">{value}</span>
+      {children}
+    </div>
+  );
+}
 
 export default function CostsPage() {
   const [token, setToken] = useState(readToken);
   const [draft, setDraft] = useState("");
+  const [days, setDays] = useState<Period>(30);
+  const [hideEmpty, setHideEmpty] = useState(true);
   const [report, setReport] = useState<CostsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   // Only shown when the API asks for a token (production, or ADMIN_TOKEN set).
   const [needsLogin, setNeedsLogin] = useState(false);
 
-  const load = useCallback(async (t: string) => {
+  const load = useCallback(async (auth: string, period: Period) => {
     setLoading(true);
     setError(null);
     try {
-      setReport(await fetchCosts(t));
+      setReport(await fetchCosts(auth, period));
       setNeedsLogin(false);
     } catch (e) {
       if (e instanceof AdminError && (e.status === 401 || e.status === 404)) {
@@ -58,7 +72,7 @@ export default function CostsPage() {
         setError(
           e.status === 404
             ? "The admin panel is disabled (ADMIN_TOKEN not set)."
-            : t
+            : auth
               ? "Invalid admin token."
               : null,
         );
@@ -72,16 +86,16 @@ export default function CostsPage() {
 
   // Try straight away: locally there is no token to ask for.
   useEffect(() => {
-    void load(token);
-  }, [token, load]);
+    void load(token, days);
+  }, [token, days, load]);
 
   function signIn(e: FormEvent) {
     e.preventDefault();
-    const t = draft.trim();
-    if (!t) return;
-    writeToken(t);
+    const value = draft.trim();
+    if (!value) return;
+    writeToken(value);
     setDraft("");
-    setToken(t);
+    setToken(value);
   }
 
   function signOut() {
@@ -93,8 +107,7 @@ export default function CostsPage() {
   if (needsLogin) {
     return (
       <main className="card costs-page costs-login">
-        <p className="eyebrow">Admin</p>
-        <h1>Costs control</h1>
+        <h1>Usage &amp; Costs</h1>
         <p className="muted">Enter the admin token to see token usage and spend.</p>
         <form className="composer token-form" onSubmit={signIn}>
           <input
@@ -114,8 +127,10 @@ export default function CostsPage() {
     );
   }
 
-  const t = report?.totals;
-  const days = report?.days ?? [];
+  const totals = report?.totals;
+  const daily = report?.days ?? [];
+  const labels = daily.map((d) => shortDate(d.date));
+  const rows = [...daily].reverse().filter((d) => !hideEmpty || d.requests > 0 || d.cost_usd > 0);
   const budgetUsed =
     report?.budget_usd && report.month_to_date_usd !== null
       ? Math.min(1, report.month_to_date_usd / report.budget_usd)
@@ -125,16 +140,22 @@ export default function CostsPage() {
     <main className="card costs-page">
       <header className="chat-header">
         <div>
-          <p className="eyebrow">Admin</p>
-          <h1>Costs control</h1>
+          <h1>Usage &amp; Costs</h1>
           {report && (
             <p className="muted">
-              {report.provider} · <code>{report.model}</code> · last {report.period_days} days (UTC)
+              {report.provider} · <code>{report.model}</code> · UTC
             </p>
           )}
         </div>
         <div className="header-actions">
-          <button className="btn small" onClick={() => void load(token)} disabled={loading}>
+          <div className="segmented" role="group" aria-label="Period">
+            {PERIODS.map((p) => (
+              <button key={p} aria-pressed={p === days} onClick={() => setDays(p)} disabled={loading}>
+                {p} days
+              </button>
+            ))}
+          </div>
+          <button className="btn small" onClick={() => void load(token, days)} disabled={loading}>
             {loading ? "Loading…" : "Refresh"}
           </button>
           {token && (
@@ -161,17 +182,13 @@ export default function CostsPage() {
         </section>
       )}
 
-      {report && t && (
+      {report && totals && (
         <>
           <section className="kpis">
-            <div className="kpi">
-              <span className="kpi-label">Spend · {report.period_days} days</span>
-              <span className="kpi-value">{usd(t.cost_usd)}</span>
-              <span className="kpi-sub">{full.format(t.requests)} requests</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">This month</span>
-              <span className="kpi-value">{usd(report.month_to_date_usd ?? 0)}</span>
+            <Kpi label={`Spend · ${report.period_days} days`} value={usd(totals.cost_usd)}>
+              <span className="kpi-sub">{full.format(totals.requests)} requests</span>
+            </Kpi>
+            <Kpi label="This month" value={usd(report.month_to_date_usd ?? 0)}>
               {report.budget_usd !== null ? (
                 <>
                   <span className="kpi-sub">
@@ -191,64 +208,71 @@ export default function CostsPage() {
               ) : (
                 <span className="kpi-sub">No budget set (MONTHLY_BUDGET_USD)</span>
               )}
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Tokens</span>
-              <span className="kpi-value">{compact.format(t.input_tokens + t.output_tokens)}</span>
+            </Kpi>
+            <Kpi label="Tokens" value={compact.format(totals.input_tokens + totals.output_tokens)}>
               <span className="kpi-sub">
-                {compact.format(t.input_tokens)} in · {compact.format(t.output_tokens)} out
+                {compact.format(totals.input_tokens)} in · {compact.format(totals.output_tokens)} out
               </span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Cost per 1K tokens</span>
-              <span className="kpi-value">
-                {t.cost_per_1k_tokens_usd !== null ? usd(t.cost_per_1k_tokens_usd) : "—"}
-              </span>
+            </Kpi>
+            <Kpi
+              label="Cost per 1K tokens"
+              value={totals.cost_per_1k_tokens_usd !== null ? usd(totals.cost_per_1k_tokens_usd) : "—"}
+            >
               <span className="kpi-sub">input + output, blended</span>
-            </div>
+            </Kpi>
           </section>
 
-          <ColumnChart
-            title="Tokens per day"
-            labels={days.map((d) => shortDate(d.date))}
-            series={[INPUT, OUTPUT]}
-            values={[days.map((d) => d.input_tokens), days.map((d) => d.output_tokens)]}
-            format={(n) => compact.format(n)}
-            ariaLabel="Input and output tokens per day, last 30 days"
-          />
-          <ColumnChart
-            title="Cost per day (USD)"
-            labels={days.map((d) => shortDate(d.date))}
-            series={[COST]}
-            values={[days.map((d) => d.cost_usd)]}
-            format={usd}
-            ariaLabel="Cost in US dollars per day, last 30 days"
-          />
+          <div className="charts">
+            <ColumnChart
+              title="Tokens per day"
+              labels={labels}
+              series={[INPUT, OUTPUT]}
+              values={[daily.map((d) => d.input_tokens), daily.map((d) => d.output_tokens)]}
+              format={(n) => compact.format(n)}
+              ariaLabel={`Input and output tokens per day, last ${report.period_days} days`}
+            />
+            <ColumnChart
+              title="Cost per day (USD)"
+              labels={labels}
+              series={[COST]}
+              values={[daily.map((d) => d.cost_usd)]}
+              format={usd}
+              ariaLabel={`Cost in US dollars per day, last ${report.period_days} days`}
+            />
+          </div>
 
           <details className="table-view">
             <summary>Daily table</summary>
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Requests</th>
-                  <th>Input</th>
-                  <th>Output</th>
-                  <th>Cost</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...days].reverse().map((d) => (
-                  <tr key={d.date}>
-                    <td>{shortDate(d.date)}</td>
-                    <td>{full.format(d.requests)}</td>
-                    <td>{full.format(d.input_tokens)}</td>
-                    <td>{full.format(d.output_tokens)}</td>
-                    <td>{usd(d.cost_usd)}</td>
+            <label className="table-filter">
+              <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
+              Hide days without usage
+            </label>
+            {rows.length > 0 ? (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Requests</th>
+                    <th>Input</th>
+                    <th>Output</th>
+                    <th>Cost</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((d) => (
+                    <tr key={d.date}>
+                      <td>{shortDate(d.date)}</td>
+                      <td>{full.format(d.requests)}</td>
+                      <td>{full.format(d.input_tokens)}</td>
+                      <td>{full.format(d.output_tokens)}</td>
+                      <td>{usd(d.cost_usd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="muted">No usage in this period.</p>
+            )}
           </details>
           <p className="disclaimer-note muted">
             Provider data can lag a few minutes. Costs are what OpenAI bills; the budget is a local

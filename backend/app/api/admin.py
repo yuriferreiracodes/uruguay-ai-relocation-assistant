@@ -13,6 +13,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+PERIODS = (7, 30, 90)  # days the panel can show
+
 
 async def require_admin(request: Request) -> None:
     """Bearer ADMIN_TOKEN. Without ADMIN_TOKEN the admin API does not exist (404).
@@ -42,9 +44,11 @@ def get_costs_service() -> CostsService:
     # Rate limit first, so the token cannot be brute-forced.
     dependencies=[Depends(enforce_rate_limit), Depends(require_admin)],
 )
-async def costs(service: CostsService = Depends(get_costs_service)) -> CostsReport:
+async def costs(days: int = 30, service: CostsService = Depends(get_costs_service)) -> CostsReport:
+    if days not in PERIODS:
+        raise HTTPException(422, "Invalid request.")
     try:
-        return await service.report()
+        return await service.report(days)
     except (CostsUnavailableError, KeyError, TypeError, ValueError) as exc:
         logger.warning("costs report failed: %s", type(exc).__name__)
         raise HTTPException(502, "Could not read usage from the provider.") from exc

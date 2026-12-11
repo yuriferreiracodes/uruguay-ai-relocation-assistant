@@ -54,6 +54,8 @@ export default function ColumnChart({ title, labels, series, values, format, ari
   const band = plotW / labels.length;
   const barW = Math.min(24, band * 0.62);
   const y = (v: number) => PAD.top + plotH - (v / top) * plotH;
+  // Tooltip anchor in % of the width. Shifting it by the same % keeps it inside the chart.
+  const tipX = hover === null ? 0 : ((PAD.left + band * hover + band / 2) / W) * 100;
 
   return (
     <figure className="chart">
@@ -118,7 +120,7 @@ export default function ColumnChart({ title, labels, series, values, format, ari
         {hover !== null && (
           <div
             className="tooltip"
-            style={{ left: `${((PAD.left + band * hover + band / 2) / W) * 100}%` }}
+            style={{ left: `${tipX}%`, transform: `translateX(-${tipX}%)` }}
             role="status"
           >
             <strong>{labels[hover]}</strong>

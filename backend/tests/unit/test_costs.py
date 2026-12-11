@@ -44,3 +44,24 @@ async def test_not_configured_without_admin_key(monkeypatch: pytest.MonkeyPatch)
     report = await CostsService(get_settings()).report(today=TODAY)
     assert report.configured is False
     assert report.days == []
+
+
+async def test_short_period_only_counts_its_days(admin_env: None) -> None:
+    http = httpx.AsyncClient(transport=openai_mock([]))
+    report = await CostsService(get_settings(), http).report(days=7, today=TODAY)
+
+    assert report.period_days == 7
+    assert (report.days[0].date, report.days[-1].date) == ("2026-11-01", "2026-11-07")
+    assert report.totals is not None
+    # Oct 20 is outside the 7 days; month to date still counts all of November.
+    assert (report.totals.input_tokens, report.totals.cost_usd) == (3000, 0.5)
+    assert report.month_to_date_usd == 0.5
+
+
+async def test_long_period_asks_for_pages_the_api_accepts(admin_env: None) -> None:
+    calls: list[httpx.Request] = []
+    http = httpx.AsyncClient(transport=openai_mock(calls))
+    report = await CostsService(get_settings(), http).report(days=90, today=TODAY)
+
+    assert len(report.days) == 90
+    assert {c.url.params["limit"] for c in calls} == {"31"}

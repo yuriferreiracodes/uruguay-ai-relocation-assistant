@@ -15,8 +15,8 @@ from app.config import Settings
 from app.schemas.admin import CostsReport, DailyUsage, UsageTotals
 
 OPENAI_API = "https://api.openai.com/v1"
-PERIOD_DAYS = 30
-MAX_PAGES = 5  # 31 daily buckets fit in one page; this only guards against a loop
+PAGE_SIZE = 31  # the most daily buckets the Usage API returns per page
+MAX_PAGES = 5  # 90 days plus the month start fit in 4 pages; this only guards against a loop
 
 
 class CostsUnavailableError(Exception):
@@ -40,7 +40,7 @@ class CostsService:
         self._settings = settings
         self._http = http
 
-    async def report(self, today: date | None = None) -> CostsReport:
+    async def report(self, days: int = 30, today: date | None = None) -> CostsReport:
         s = self._settings
         budget = s.monthly_budget_usd
         if not s.openai_admin_key:
@@ -48,7 +48,7 @@ class CostsService:
                 configured=False,
                 provider="openai",
                 model=s.llm_model,
-                period_days=PERIOD_DAYS,
+                period_days=days,
                 budget_usd=budget,
                 month_to_date_usd=None,
                 remaining_usd=None,
@@ -57,15 +57,15 @@ class CostsService:
             )
 
         today = today or datetime.now(UTC).date()
-        period_start = today - timedelta(days=PERIOD_DAYS - 1)
+        period_start = today - timedelta(days=days - 1)
         month_start = today.replace(day=1)
-        # One request covers both the 30-day chart and month-to-date spend (at most 31 days).
+        # One fetch covers both the chart period and month-to-date spend.
         fetch_start = min(period_start, month_start)
         params: dict[str, Any] = {
             "start_time": _ts(fetch_start),
             "end_time": _ts(today + timedelta(days=1)),
             "bucket_width": "1d",
-            "limit": (today - fetch_start).days + 1,
+            "limit": min(PAGE_SIZE, (today - fetch_start).days + 1),
         }
         if s.openai_project_id:
             params["project_ids"] = [s.openai_project_id]
@@ -90,7 +90,7 @@ class CostsService:
                 amount = cast(dict[str, Any], r.get("amount") or {})
                 costs[day] += float(amount.get("value") or 0)
 
-        days = [
+        daily = [
             DailyUsage(
                 date=d.isoformat(),
                 input_tokens=tokens[d]["input_tokens"],
@@ -98,11 +98,11 @@ class CostsService:
                 requests=tokens[d]["requests"],
                 cost_usd=round(costs[d], 6),
             )
-            for d in (period_start + timedelta(days=i) for i in range(PERIOD_DAYS))
+            for d in (period_start + timedelta(days=i) for i in range(days))
         ]
-        total_in = sum(x.input_tokens for x in days)
-        total_out = sum(x.output_tokens for x in days)
-        total_cost = sum(x.cost_usd for x in days)
+        total_in = sum(x.input_tokens for x in daily)
+        total_out = sum(x.output_tokens for x in daily)
+        total_cost = sum(x.cost_usd for x in daily)
         cached = sum(tokens[d]["input_cached_tokens"] for d in tokens if d >= period_start)
         mtd = round(sum(v for d, v in costs.items() if d >= month_start), 6)
 
@@ -110,7 +110,7 @@ class CostsService:
             configured=True,
             provider="openai",
             model=s.llm_model,
-            period_days=PERIOD_DAYS,
+            period_days=days,
             budget_usd=budget,
             month_to_date_usd=mtd,
             remaining_usd=round(budget - mtd, 6) if budget is not None else None,
@@ -118,7 +118,7 @@ class CostsService:
                 input_tokens=total_in,
                 output_tokens=total_out,
                 cached_input_tokens=cached,
-                requests=sum(x.requests for x in days),
+                requests=sum(x.requests for x in daily),
                 cost_usd=round(total_cost, 6),
                 cost_per_1k_tokens_usd=(
                     round(total_cost / (total_in + total_out) * 1000, 6)
@@ -126,7 +126,7 @@ class CostsService:
                     else None
                 ),
             ),
-            days=days,
+            days=daily,
         )
 
     async def _buckets(self, path: str, params: dict[str, Any]) -> list[dict[str, Any]]:

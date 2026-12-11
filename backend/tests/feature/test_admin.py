@@ -72,3 +72,13 @@ async def test_endpoint_provider_error(admin_env: None) -> None:
         r = await c.get("/api/admin/costs", headers=AUTH)
         assert r.status_code == 502
         assert r.json() == {"detail": "Could not read usage from the provider."}
+
+
+async def test_endpoint_period(admin_env: None) -> None:
+    http = httpx.AsyncClient(transport=openai_mock([]))
+    async for c in make_client(CostsService(get_settings(), http)):
+        r = await c.get("/api/admin/costs?days=7", headers=AUTH)
+        assert r.status_code == 200
+        assert r.json()["period_days"] == 7
+        assert len(r.json()["days"]) == 7
+        assert (await c.get("/api/admin/costs?days=10", headers=AUTH)).status_code == 422
