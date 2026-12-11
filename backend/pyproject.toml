@@ -45,7 +45,7 @@ per-file-ignores = { "app/services/scope.py" = ["E501"] }
 extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.pyright]
-include = ["app", "tests"]
+include = ["app", "tests", "evals"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
 venvPath = "."

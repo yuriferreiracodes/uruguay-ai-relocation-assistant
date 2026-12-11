@@ -12,13 +12,17 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      # deepeval's pytest plugin loads with the evals group: keep its usage data off.
+      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - run: uv sync --frozen
+      # The evals group lets pyright check evals/. pytest only collects tests/, so no LLM call.
+      - run: uv sync --frozen --group evals
       - run: uv run ruff check .
       - run: uv run pyright
       - run: uv run pytest --cov
