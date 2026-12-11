@@ -46,11 +46,28 @@ function Kpi({ label, value, children }: { label: string; value: string; childre
   );
 }
 
+// Daily table: its own page, not built yet.
+function DailyTablePage() {
+  return (
+    <main className="card costs-page costs-login">
+      <h1>Daily table</h1>
+      <p className="muted">In progress.</p>
+      <a className="table-link" href="/costs-control">
+        ← Back to Usage &amp; Costs
+      </a>
+    </main>
+  );
+}
+
 export default function CostsPage() {
+  if (window.location.pathname.replace(/\/+$/, "") === "/costs-control/daily") return <DailyTablePage />;
+  return <CostsDashboard />;
+}
+
+function CostsDashboard() {
   const [token, setToken] = useState(readToken);
   const [draft, setDraft] = useState("");
   const [days, setDays] = useState<Period>(30);
-  const [hideEmpty, setHideEmpty] = useState(true);
   const [report, setReport] = useState<CostsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -130,7 +147,6 @@ export default function CostsPage() {
   const totals = report?.totals;
   const daily = report?.days ?? [];
   const labels = daily.map((d) => shortDate(d.date));
-  const rows = [...daily].reverse().filter((d) => !hideEmpty || d.requests > 0 || d.cost_usd > 0);
   const budgetUsed =
     report?.budget_usd && report.month_to_date_usd !== null
       ? Math.min(1, report.month_to_date_usd / report.budget_usd)
@@ -241,39 +257,9 @@ export default function CostsPage() {
             />
           </div>
 
-          <details className="table-view">
-            <summary>Daily table</summary>
-            <label className="table-filter">
-              <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
-              Hide days without usage
-            </label>
-            {rows.length > 0 ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Requests</th>
-                    <th>Input</th>
-                    <th>Output</th>
-                    <th>Cost</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((d) => (
-                    <tr key={d.date}>
-                      <td>{shortDate(d.date)}</td>
-                      <td>{full.format(d.requests)}</td>
-                      <td>{full.format(d.input_tokens)}</td>
-                      <td>{full.format(d.output_tokens)}</td>
-                      <td>{usd(d.cost_usd)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="muted">No usage in this period.</p>
-            )}
-          </details>
+          <a className="table-link" href="/costs-control/daily">
+            Daily table →
+          </a>
           <p className="disclaimer-note muted">
             Provider data can lag a few minutes. Costs are what OpenAI bills; the budget is a local
             reference, it does not block requests.

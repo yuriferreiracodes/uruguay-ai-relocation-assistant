@@ -15,8 +15,8 @@ interface Props {
   ariaLabel: string;
 }
 
-const H = 220;
-const PAD = { top: 12, right: 8, bottom: 26, left: 52 };
+const H = 260;
+const PAD = { top: 12, right: 8, bottom: 28, left: 60 };
 const GAP = 2; // surface gap between stacked segments
 
 // "Nice" axis maximum and 4 evenly spaced ticks (1, 2, 2.5 or 5 × 10^n).

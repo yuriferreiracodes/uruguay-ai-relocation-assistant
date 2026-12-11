@@ -13,7 +13,7 @@ try {
 }
 
 // Admin panel lives on its own URL; it is not linked from the public app.
-const isCostsControl = window.location.pathname.replace(/\/+$/, "") === "/costs-control";
+const isCostsControl = /^\/costs-control(\/|$)/.test(window.location.pathname);
 
 // Every visit starts at the language picker with an empty conversation.
 export default function App() {
