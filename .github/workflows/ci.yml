@@ -21,6 +21,45 @@ jobs:
       - run: uv run pyright
       - run: uv run pytest --cov
 
+  # The unit tests use SQLite. This job checks the migrations and the admin command on real MySQL.
+  mysql:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      db:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: uruguay_guide
+          MYSQL_USER: app
+          MYSQL_PASSWORD: app
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DATABASE_URL: mysql+aiomysql://app:app@127.0.0.1:3306/uruguay_guide
+      ADMIN_PASSWORD: a-long-ci-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen --no-dev
+      - run: uv run alembic upgrade head
+      - run: uv run alembic downgrade base
+      - run: uv run alembic upgrade head
+      - run: uv run python -m app.cli create-admin ci@example.com
+      - name: A second admin with the same email must fail
+        run: |
+          if uv run python -m app.cli create-admin CI@example.com; then
+            echo "duplicate email was accepted"; exit 1
+          fi
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

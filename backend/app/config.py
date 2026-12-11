@@ -38,6 +38,8 @@ class Settings:
     openai_admin_key: str
     openai_project_id: str
     monthly_budget_usd: float | None
+    # MySQL. Optional: without it the app runs as before and only the DB commands are unavailable.
+    database_url: str
 
 
 @lru_cache
@@ -61,4 +63,5 @@ def get_settings() -> Settings:
         openai_admin_key=os.environ.get("OPENAI_ADMIN_KEY", ""),
         openai_project_id=os.environ.get("OPENAI_PROJECT_ID", ""),
         monthly_budget_usd=_float("MONTHLY_BUDGET_USD"),
+        database_url=os.environ.get("DATABASE_URL", ""),
     )

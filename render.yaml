@@ -22,3 +22,5 @@ services:
         sync: false
       - key: MONTHLY_BUDGET_USD
         sync: false
+      - key: DATABASE_URL
+        sync: false
