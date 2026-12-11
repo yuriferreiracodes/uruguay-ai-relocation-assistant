@@ -11,3 +11,4 @@ backend/static/
 htmlcov/
 .idea/
 .deepeval/
+todo/
