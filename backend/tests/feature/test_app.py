@@ -36,8 +36,9 @@ async def test_serves_frontend(spa_client: httpx.AsyncClient, path: str, expecte
     assert (await spa_client.get(path)).text == expected
 
 
-async def test_unexpected_error_hides_details() -> None:
-    app = create_app()
+async def test_unexpected_error_hides_details(tmp_path: Path) -> None:
+    # No frontend build here: a local backend/static would serve /boom as the SPA.
+    app = create_app(static_dir=tmp_path)
 
     @app.get("/boom")
     async def _boom() -> None:  # pyright: ignore[reportUnusedFunction]
