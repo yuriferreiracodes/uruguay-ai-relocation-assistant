@@ -8,6 +8,11 @@ def _int(name: str, default: int) -> int:
     return int(raw) if raw else default
 
 
+def _float(name: str) -> float | None:
+    raw = os.environ.get(name)
+    return float(raw) if raw else None
+
+
 def _bool(name: str, default: bool = False) -> bool:
     raw = os.environ.get(name)
     return raw.lower() in {"1", "true", "yes"} if raw else default
@@ -28,6 +33,11 @@ class Settings:
     trust_proxy_headers: bool
     retrieval_timeout_seconds: int
     retrieval_cache_ttl_seconds: int
+    # Admin cost panel (/costs-control). Disabled unless ADMIN_TOKEN is set.
+    admin_token: str
+    openai_admin_key: str
+    openai_project_id: str
+    monthly_budget_usd: float | None
 
 
 @lru_cache
@@ -46,4 +56,8 @@ def get_settings() -> Settings:
         trust_proxy_headers=_bool("TRUST_PROXY_HEADERS"),
         retrieval_timeout_seconds=_int("RETRIEVAL_TIMEOUT_SECONDS", 5),
         retrieval_cache_ttl_seconds=_int("RETRIEVAL_CACHE_TTL_SECONDS", 21600),
+        admin_token=os.environ.get("ADMIN_TOKEN", ""),
+        openai_admin_key=os.environ.get("OPENAI_ADMIN_KEY", ""),
+        openai_project_id=os.environ.get("OPENAI_PROJECT_ID", ""),
+        monthly_budget_usd=_float("MONTHLY_BUDGET_USD"),
     )
