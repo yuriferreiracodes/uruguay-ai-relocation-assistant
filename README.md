@@ -40,6 +40,16 @@ uv run uvicorn app.main:app --reload
 cd frontend && npm ci && npm run dev
 ```
 
+## Evals
+
+[DeepEval](https://github.com/confident-ai/deepeval) lives in its own `evals` dependency group, so a plain `uv sync`, CI and the production image do not install it:
+
+```bash
+cd backend && uv sync --group evals
+```
+
+Evals measure the quality of real answers, so unlike the tests they call the real LLM. The golden set and the eval runner come in later pull requests.
+
 ## Checks (also run in CI)
 
 ```bash

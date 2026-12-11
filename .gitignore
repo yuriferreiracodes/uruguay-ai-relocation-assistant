@@ -10,3 +10,4 @@ backend/static/
 .coverage
 htmlcov/
 .idea/
+.deepeval/
