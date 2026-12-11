@@ -32,6 +32,14 @@ cd frontend && npm run typecheck && npm run build
 - Open every pull request against `main`.
 - Do not open a pull request against another feature branch. This repo does not delete merged branches, so the work can stay out of `main`.
 - One pull request does one thing.
+- Every pull request description has an `## Acceptance Criteria` section. Write each criterion as Given / When / Then: the context, the action, and the expected behavior.
+
+```markdown
+## Acceptance Criteria
+
+- Given the admin is on /admin, when they type a wrong password, then the page shows "Invalid email or password." and clears the password field.
+- Given the admin is signed in, when they click Sign out, then the app ends the session and opens /admin.
+```
 
 ## Commits
 
