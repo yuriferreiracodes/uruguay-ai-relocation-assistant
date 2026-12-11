@@ -44,3 +44,17 @@ def test_related_goes_to_llm(message: str, category: str) -> None:
 )
 def test_keyword_matches_stay_the_same(message: str, category: str) -> None:
     assert classify(message) == category
+
+
+# Fixed: "car " now only matches the whole word.
+@pytest.mark.parametrize(
+    ("message", "category"),
+    [
+        ("Career options for foreigners", "general_uruguay"),
+        ("When is carnival?", "culture"),
+        ("Quando é o carnaval?", "culture"),
+        ("Are cars hard to import?", "transport"),
+    ],
+)
+def test_car_is_a_whole_word(message: str, category: str) -> None:
+    assert classify(message) == category

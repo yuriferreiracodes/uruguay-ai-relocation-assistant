@@ -8,7 +8,6 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "nationality",
         "nacionalidade",
         "nacionalidad",
-        "nationalité",
         "nationalit",
         "nazionalit",
         "grandmother",
@@ -36,13 +35,11 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "inmigra",
         "emigr",
         "mudar",
-        "mudarme",
         "move to",
         "moving to",
         "relocat",
         "mudança",
         "mudanza",
-        "mudarse",
         "déménag",
         "umzug",
         "trasfer",
@@ -143,7 +140,6 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "lavoro",
         "remote",
         "freelanc",
-        "salary",
     ),
     "healthcare": (
         "health",
@@ -167,6 +163,7 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "ônibus",
         "ómnibus",
         "car ",
+        "cars ",
         "carro",
         "auto",
         "train",
@@ -227,7 +224,6 @@ GENERAL_KEYWORDS = (
     "uruguayen",
     "uruguaiano",
     "uruguayan",
-    "uruguayo",
 )
 
 # Only used when nothing above matched.
@@ -290,8 +286,16 @@ OUT_OF_SCOPE_REPLY = {
 
 
 def _find(text: str, keywords: tuple[str, ...]) -> bool:
-    """True if any keyword occurs at the start of a word (so 'mate' won't match 'climate')."""
-    return any(re.search(rf"\b{re.escape(k.strip())}", text) for k in keywords)
+    """True if any keyword occurs at the start of a word (so 'mate' won't match 'climate').
+
+    A trailing space means a whole word: "car " matches "car" but not "career" or "carnival".
+    """
+    return any(re.search(_pattern(k), text) for k in keywords)
+
+
+def _pattern(keyword: str) -> str:
+    end = r"\b" if keyword.endswith(" ") else ""
+    return rf"\b{re.escape(keyword.strip())}{end}"
 
 
 def classify(message: str) -> Category:
