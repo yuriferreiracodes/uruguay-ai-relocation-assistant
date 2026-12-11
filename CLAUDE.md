@@ -7,6 +7,11 @@ The backend is FastAPI (Python). The frontend is React. The README explains how 
 
 Keep the code simple, clean, and easy to maintain. Avoid duplicate code and unnecessary complexity. Check React components, state, re-renders, FastAPI validation, API contracts, security, performance, error handling, and tests for critical flows. Remove unused code and dependencies.
 
+## Design
+
+The design is simple, clean and professional, like Apple, Stripe and Linear. The chat uses Uruguay blue (`#0038A8`), white cards, soft shadows and the system font (SF Pro, or Inter); the admin pages are flat: light background, thin borders, small corners and no motion.
+All styles live in `frontend/src/styles.css` and icons are small inline SVGs, with no CSS or icon library. Do not add new gradients, glass effects or animations without a clear reason.
+
 ## Languages
 
 - The app has six languages: pt-BR, es, en, fr, de, it.
