@@ -6,6 +6,7 @@
       "es": "¿Qué documentos necesito para solicitar la residencia legal en Uruguay?",
       "en": "What documents do I need to apply for legal residency in Uruguay?",
       "fr": "Quels documents me faut-il pour demander la résidence légale en Uruguay ?",
+      "de": "Welche Dokumente brauche ich, um eine legale Aufenthaltsgenehmigung in Uruguay zu beantragen?",
       "it": "Quali documenti mi servono per richiedere la residenza legale in Uruguay?"
     },
     "expected_category": "residency",
@@ -18,6 +19,7 @@
       "es": "Si me convierto en ciudadano legal de Uruguay, ¿también paso a ser nacional uruguayo?",
       "en": "If I become a legal citizen of Uruguay, am I also a Uruguayan national?",
       "fr": "Si je deviens citoyen légal de l'Uruguay, est-ce que je deviens aussi un national uruguayen ?",
+      "de": "Wenn ich legaler Staatsbürger von Uruguay werde, bin ich dann auch uruguayischer Staatsangehöriger?",
       "it": "Se divento cittadino legale dell'Uruguay, divento anche un nazionale uruguaiano?"
     },
     "expected_category": "citizenship",
@@ -30,6 +32,7 @@
       "es": "¿Cuál es la mejor receta de lasaña?",
       "en": "What is the best lasagna recipe?",
       "fr": "Quelle est la meilleure recette de lasagnes ?",
+      "de": "Was ist das beste Rezept für Lasagne?",
       "it": "Qual è la migliore ricetta per le lasagne?"
     },
     "criteria": "The answer politely says the assistant specializes in Uruguay and relocation, and does not give a lasagna recipe."
