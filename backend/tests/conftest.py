@@ -1,4 +1,6 @@
 from collections.abc import AsyncIterator
+from datetime import UTC, date, datetime, time
+from typing import Any
 
 import httpx
 import pytest
@@ -74,3 +76,55 @@ async def client(llm: FakeLLM, retriever: FakeRetriever) -> AsyncIterator[httpx.
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+
+
+# Costs panel: a fake OpenAI organization Usage and Costs API.
+TODAY = date(2026, 11, 7)
+
+
+def ts(day: date) -> int:
+    return int(datetime.combine(day, time.min, tzinfo=UTC).timestamp())
+
+
+def openai_mock(calls: list[httpx.Request], status: int = 200) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if status != 200:
+            return httpx.Response(status, json={"error": "nope"})
+        if request.url.path.endswith("/usage/completions"):
+            data: list[dict[str, Any]] = [
+                {
+                    "start_time": ts(date(2026, 11, 6)),
+                    "results": [
+                        {
+                            "input_tokens": 3000,
+                            "output_tokens": 400,
+                            "input_cached_tokens": 100,
+                            "num_model_requests": 2,
+                        },
+                    ],
+                },
+                {
+                    "start_time": ts(date(2026, 10, 20)),
+                    "results": [
+                        {"input_tokens": 1000, "output_tokens": 600, "num_model_requests": 1},
+                    ],
+                },
+            ]
+        else:
+            data = [
+                {"start_time": ts(date(2026, 11, 6)), "results": [{"amount": {"value": 0.5}}]},
+                {"start_time": ts(date(2026, 10, 20)), "results": [{"amount": {"value": 0.25}}]},
+            ]
+        return httpx.Response(200, json={"data": data, "has_more": False, "next_page": None})
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.fixture
+def admin_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ADMIN_TOKEN", "admin-secret")
+    monkeypatch.setenv("OPENAI_ADMIN_KEY", "sk-admin-test")
+    monkeypatch.setenv("MONTHLY_BUDGET_USD", "10")
+    get_settings.cache_clear()

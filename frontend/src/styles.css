@@ -171,3 +171,52 @@ h2 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; margin: 1.75
   .dots span { animation: pulse 1.2s infinite ease-in-out !important; }
 }
 @keyframes pulse { 0%, 30%, 100% { opacity: 0.3; } 15% { opacity: 1; } }
+
+/* ===== Admin: /costs-control. Same tokens as the app, denser layout. ===== */
+.costs-page { gap: 1.25rem; }
+.costs-login { justify-content: center; max-width: 480px; }
+.eyebrow { margin: 0 0 0.25rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue); }
+.token-form { margin-top: 1rem; padding-right: 0.35rem; }
+.costs-page code { font-size: 0.85em; background: var(--surface); padding: 0.1em 0.4em; border-radius: 6px; }
+.costs-page .error { margin: 0; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; }
+.kpi { display: flex; flex-direction: column; gap: 0.2rem; padding: 1rem 1.1rem; background: var(--surface); border-radius: 14px; }
+.kpi-label { font-size: 0.8rem; color: var(--muted); }
+.kpi-value { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter { display: block; height: 6px; margin-top: 0.45rem; background: rgba(0, 0, 0, 0.08); border-radius: 999px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--blue); border-radius: 999px; transition: width 0.4s var(--ease); }
+.meter.warn span { background: #c2410c; }
+
+.chart { margin: 0; padding: 1rem 1.1rem 0.75rem; border: 1px solid var(--border); border-radius: 14px; }
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.chart-title { font-weight: 600; font-size: 0.95rem; }
+.legend { display: inline-flex; gap: 0.9rem; font-size: 0.8rem; color: var(--muted); }
+.legend-item, .tooltip-row { display: inline-flex; align-items: center; gap: 0.35rem; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.chart-body { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .grid { stroke: rgba(0, 0, 0, 0.07); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tooltip {
+  position: absolute; top: 0; transform: translateX(-50%); pointer-events: none;
+  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.5rem 0.65rem;
+  background: #fff; border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08); font-size: 0.8rem; white-space: nowrap;
+}
+.tooltip b { font-weight: 600; font-variant-numeric: tabular-nums; margin-left: auto; padding-left: 0.5rem; }
+
+.table-view summary { cursor: pointer; font-size: 0.9rem; color: var(--blue); }
+.table-view table { width: 100%; margin-top: 0.75rem; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.table-view th, .table-view td { padding: 0.4rem 0.5rem; text-align: right; border-bottom: 1px solid var(--border); }
+.table-view th:first-child, .table-view td:first-child { text-align: left; }
+.table-view th { font-weight: 600; color: var(--muted); }
+.setup pre { margin: 0.75rem 0 0; padding: 0.9rem 1rem; background: var(--surface); border-radius: 12px; font-size: 0.85rem; overflow-x: auto; }
+.disclaimer-note { font-size: 0.8rem; margin: 0; }
+
+/* The panel scrolls as a page instead of a fixed-height chat card. */
+@media (min-width: 760px) {
+  .card.costs-page { height: auto; min-height: 0; max-width: 1040px; }
+  .card.costs-login { min-height: auto; max-width: 480px; }
+}

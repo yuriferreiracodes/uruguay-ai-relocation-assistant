@@ -1,0 +1,74 @@
+from collections.abc import AsyncIterator
+
+import httpx
+import pytest
+
+from app.admin.costs import CostsService
+from app.api.admin import get_costs_service
+from app.config import get_settings
+from app.main import create_app
+from tests.conftest import openai_mock
+
+
+async def make_client(service: CostsService) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app()
+    app.dependency_overrides[get_costs_service] = lambda: service
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as c:
+        yield c
+
+
+AUTH = {"Authorization": "Bearer admin-secret"}
+
+
+async def test_endpoint_hidden_without_admin_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    get_settings.cache_clear()
+    async for c in make_client(CostsService(get_settings())):
+        r = await c.get("/api/admin/costs", headers=AUTH)
+        assert r.status_code == 404
+
+
+async def test_development_opens_without_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+    get_settings.cache_clear()
+    async for c in make_client(CostsService(get_settings())):
+        r = await c.get("/api/admin/costs")
+        assert r.status_code == 200
+        assert r.json()["configured"] is False
+
+
+async def test_development_with_token_still_requires_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("ADMIN_TOKEN", "admin-secret")
+    get_settings.cache_clear()
+    async for c in make_client(CostsService(get_settings())):
+        assert (await c.get("/api/admin/costs")).status_code == 401
+
+
+async def test_endpoint_rejects_wrong_token(admin_env: None) -> None:
+    async for c in make_client(CostsService(get_settings())):
+        assert (await c.get("/api/admin/costs")).status_code == 401
+        r = await c.get("/api/admin/costs", headers={"Authorization": "Bearer wrong"})
+        assert r.status_code == 401
+
+
+async def test_endpoint_ok(admin_env: None) -> None:
+    http = httpx.AsyncClient(transport=openai_mock([]))
+    async for c in make_client(CostsService(get_settings(), http)):
+        r = await c.get("/api/admin/costs", headers=AUTH)
+        assert r.status_code == 200
+        body = r.json()
+        assert body["configured"] is True
+        assert body["budget_usd"] == 10
+        assert "sk-admin" not in r.text
+
+
+async def test_endpoint_provider_error(admin_env: None) -> None:
+    http = httpx.AsyncClient(transport=openai_mock([], status=401))
+    async for c in make_client(CostsService(get_settings(), http)):
+        r = await c.get("/api/admin/costs", headers=AUTH)
+        assert r.status_code == 502
+        assert r.json() == {"detail": "Could not read usage from the provider."}
