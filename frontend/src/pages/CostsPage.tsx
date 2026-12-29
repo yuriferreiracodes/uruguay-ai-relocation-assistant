@@ -1,111 +1,66 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AdminError, type CostsReport, fetchCosts, logout, type Period, PERIODS } from "../api/admin";
 import ColumnChart from "../components/ColumnChart";
 import { RefreshIcon, SignOutIcon } from "../components/Icons";
+import UsageKpis from "../components/UsageKpis";
+import { formatCompact, formatDay, formatUsd } from "../format";
 
-// Validated pair (CVD-safe, >= 3:1 on white): input = blue, output = lighter steel blue.
-const INPUT = { key: "input", label: "Input", color: "#2f5fd0" };
-const OUTPUT = { key: "output", label: "Output", color: "#7290d4" };
-const COST = { key: "cost", label: "Cost", color: "#2f5fd0" };
-
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const full = new Intl.NumberFormat("en-US");
-function usd(n: number): string {
-  if (n === 0) return "$0";
-  const digits = Math.abs(n) >= 1 ? 2 : Math.abs(n) >= 0.01 ? 3 : 4;
-  return `$${n.toFixed(digits)}`;
-}
-// "2026-12-11" -> "Dec 11". The dates are UTC days, so format them in UTC.
-const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const shortDate = (iso: string) => dayFormat.format(new Date(`${iso}T00:00:00Z`));
+const LOGIN_URL = "/admin";
+const DEFAULT_PERIOD: Period = 30;
 
 // The period lives in the URL (?days=7), so a reload or a shared link keeps it.
-function readDays(): Period {
-  const n = Number(new URLSearchParams(window.location.search).get("days"));
-  return PERIODS.find((p) => p === n) ?? 30;
+function readPeriodFromUrl(): Period {
+  const days = Number(new URLSearchParams(window.location.search).get("days"));
+  return PERIODS.find((period) => period === days) ?? DEFAULT_PERIOD;
 }
 
-function Kpi({ label, value, children }: { label: string; value: string; children: ReactNode }) {
-  return (
-    <div className="kpi">
-      <span className="kpi-label">{label}</span>
-      <span className="kpi-value">{value}</span>
-      {children}
-    </div>
-  );
-}
-
-// Daily table: its own page, not built yet.
-function DailyTablePage() {
-  return (
-    <main className="card costs-page costs-login">
-      <h1>Daily table</h1>
-      <p className="muted">In progress.</p>
-      <a className="table-link" href="/costs-control">
-        ← Back to Usage &amp; Costs
-      </a>
-    </main>
-  );
+function isAdminError(error: unknown, status: number): boolean {
+  return error instanceof AdminError && error.status === status;
 }
 
 export default function CostsPage() {
-  if (window.location.pathname.replace(/\/+$/, "") === "/costs-control/daily") return <DailyTablePage />;
-  return <CostsDashboard />;
-}
-
-function CostsDashboard() {
-  const [days, setDays] = useState<Period>(readDays);
+  const [period, setPeriod] = useState<Period>(readPeriodFromUrl);
   const [report, setReport] = useState<CostsReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async (period: Period) => {
+  const loadReport = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setErrorMessage(null);
     try {
       setReport(await fetchCosts(period));
-    } catch (e) {
-      if (e instanceof AdminError && e.status === 401) {
-        // Not signed in (or the session expired): go to the login page.
-        window.location.replace("/admin");
-        return;
+    } catch (error) {
+      if (isAdminError(error, 401)) {
+        // Not signed in, or the session expired.
+        window.location.replace(LOGIN_URL);
+      } else if (isAdminError(error, 404)) {
+        setErrorMessage("The admin panel is not available (no database configured).");
+      } else {
+        setErrorMessage("Could not load usage. Try again in a moment.");
       }
-      setError(
-        e instanceof AdminError && e.status === 404
-          ? "The admin panel is not available (no database configured)."
-          : "Could not load usage. Try again in a moment.",
-      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [period]);
 
   useEffect(() => {
-    void load(days);
-  }, [days, load]);
+    void loadReport();
+  }, [loadReport]);
 
   // replaceState: switching the period does not add browser history entries.
   useEffect(() => {
     const url = new URL(window.location.href);
-    url.searchParams.set("days", String(days));
+    url.searchParams.set("days", String(period));
     window.history.replaceState(null, "", url);
-  }, [days]);
+  }, [period]);
 
   async function signOut() {
     try {
       await logout();
     } finally {
-      window.location.assign("/admin");
+      window.location.assign(LOGIN_URL);
     }
   }
-
-  const totals = report?.totals;
-  const daily = report?.days ?? [];
-  const labels = daily.map((d) => shortDate(d.date));
-  const budgetUsed =
-    report?.budget_usd && report.month_to_date_usd !== null
-      ? Math.min(1, report.month_to_date_usd / report.budget_usd)
-      : null;
 
   return (
     <main className="card costs-page">
@@ -120,13 +75,18 @@ function CostsDashboard() {
         </div>
         <div className="header-actions">
           <div className="segmented" role="group" aria-label="Period">
-            {PERIODS.map((p) => (
-              <button key={p} aria-pressed={p === days} onClick={() => setDays(p)} disabled={loading}>
-                {p} days
+            {PERIODS.map((days) => (
+              <button
+                key={days}
+                aria-pressed={days === period}
+                onClick={() => setPeriod(days)}
+                disabled={loading}
+              >
+                {days} days
               </button>
             ))}
           </div>
-          <button className="btn small with-icon" onClick={() => void load(days)} disabled={loading}>
+          <button className="btn small with-icon" onClick={() => void loadReport()} disabled={loading}>
             <RefreshIcon />
             {loading ? "Loading…" : "Refresh"}
           </button>
@@ -137,81 +97,17 @@ function CostsDashboard() {
         </div>
       </header>
 
-      {error && <p className="error" role="alert">{error}</p>}
-      {!report && loading && <p className="muted">Loading usage…</p>}
-
-      {report && !report.configured && (
-        <section className="setup">
-          <h2>Connect the provider</h2>
-          <p className="muted">
-            Usage and spend come from the OpenAI organization Usage and Costs APIs, which need an
-            admin key (different from the key that calls the model). Set these on the backend:
-          </p>
-          <pre>
-            OPENAI_ADMIN_KEY=sk-admin-…{"\n"}OPENAI_PROJECT_ID=proj_…   # optional: only this app's project{"\n"}MONTHLY_BUDGET_USD=10      # optional: shows what is left
-          </pre>
-        </section>
+      {errorMessage && (
+        <p className="error" role="alert">
+          {errorMessage}
+        </p>
       )}
-
-      {report && totals && (
+      {!report && loading && <p className="muted">Loading usage…</p>}
+      {report && !report.configured && <ProviderSetup />}
+      {report?.totals && (
         <>
-          <section className="kpis">
-            <Kpi label={`Spend · ${report.period_days} days`} value={usd(totals.cost_usd)}>
-              <span className="kpi-sub">{full.format(totals.requests)} requests</span>
-            </Kpi>
-            <Kpi label="This month" value={usd(report.month_to_date_usd ?? 0)}>
-              {report.budget_usd !== null ? (
-                <>
-                  <span className="kpi-sub">
-                    {usd(Math.max(0, report.remaining_usd ?? 0))} left of {usd(report.budget_usd)}
-                  </span>
-                  <span
-                    className={`meter${budgetUsed !== null && budgetUsed >= 0.8 ? " warn" : ""}`}
-                    role="meter"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round((budgetUsed ?? 0) * 100)}
-                    aria-label="Monthly budget used"
-                  >
-                    <span style={{ width: `${(budgetUsed ?? 0) * 100}%` }} />
-                  </span>
-                </>
-              ) : (
-                <span className="kpi-sub">No budget set (MONTHLY_BUDGET_USD)</span>
-              )}
-            </Kpi>
-            <Kpi label="Tokens" value={compact.format(totals.input_tokens + totals.output_tokens)}>
-              <span className="kpi-sub">
-                {compact.format(totals.input_tokens)} in · {compact.format(totals.output_tokens)} out
-              </span>
-            </Kpi>
-            <Kpi
-              label="Cost per 1K tokens"
-              value={totals.cost_per_1k_tokens_usd !== null ? usd(totals.cost_per_1k_tokens_usd) : "—"}
-            >
-              <span className="kpi-sub">input + output, blended</span>
-            </Kpi>
-          </section>
-
-          <div className="charts">
-            <ColumnChart
-              title="Tokens per day"
-              labels={labels}
-              series={[INPUT, OUTPUT]}
-              values={[daily.map((d) => d.input_tokens), daily.map((d) => d.output_tokens)]}
-              format={(n) => compact.format(n)}
-              ariaLabel={`Input and output tokens per day, last ${report.period_days} days`}
-            />
-            <ColumnChart
-              title="Cost per day (USD)"
-              labels={labels}
-              series={[COST]}
-              values={[daily.map((d) => d.cost_usd)]}
-              format={usd}
-              ariaLabel={`Cost in US dollars per day, last ${report.period_days} days`}
-            />
-          </div>
-
+          <UsageKpis report={report} totals={report.totals} />
+          <DailyCharts report={report} />
           <a className="table-link" href="/costs-control/daily">
             Daily table →
           </a>
@@ -222,5 +118,54 @@ function CostsDashboard() {
         </>
       )}
     </main>
+  );
+}
+
+const SETUP_VARIABLES = `OPENAI_ADMIN_KEY=sk-admin-…
+OPENAI_PROJECT_ID=proj_…   # optional: only this app's project
+MONTHLY_BUDGET_USD=10      # optional: shows what is left`;
+
+function ProviderSetup() {
+  return (
+    <section className="setup">
+      <h2>Connect the provider</h2>
+      <p className="muted">
+        Usage and spend come from the OpenAI organization Usage and Costs APIs, which need an
+        admin key (different from the key that calls the model). Set these on the backend:
+      </p>
+      <pre>{SETUP_VARIABLES}</pre>
+    </section>
+  );
+}
+
+// Validated pair (CVD-safe, >= 3:1 on white): input = blue, output = lighter steel blue.
+const INPUT_COLOR = "#2f5fd0";
+const OUTPUT_COLOR = "#7290d4";
+const COST_COLOR = "#2f5fd0";
+
+function DailyCharts({ report }: { report: CostsReport }) {
+  const { days, period_days } = report;
+  const labels = days.map((day) => formatDay(day.date));
+
+  return (
+    <div className="charts">
+      <ColumnChart
+        title="Tokens per day"
+        labels={labels}
+        series={[
+          { label: "Input", color: INPUT_COLOR, values: days.map((day) => day.input_tokens) },
+          { label: "Output", color: OUTPUT_COLOR, values: days.map((day) => day.output_tokens) },
+        ]}
+        formatValue={formatCompact}
+        ariaLabel={`Input and output tokens per day, last ${period_days} days`}
+      />
+      <ColumnChart
+        title="Cost per day (USD)"
+        labels={labels}
+        series={[{ label: "Cost", color: COST_COLOR, values: days.map((day) => day.cost_usd) }]}
+        formatValue={formatUsd}
+        ariaLabel={`Cost in US dollars per day, last ${period_days} days`}
+      />
+    </div>
   );
 }
