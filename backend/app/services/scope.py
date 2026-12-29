@@ -226,49 +226,13 @@ GENERAL_KEYWORDS = (
     "uruguayan",
 )
 
-# Only used when nothing above matched.
-UNRELATED_KEYWORDS = (
+# Only used when nothing above matched. Keep only words that have no place in a question about
+# moving: a match is refused without asking the LLM. Other off-topic text ("java", "poem")
+# also appears in fair questions, so it goes to the LLM, and the system prompt declines it.
+BLOCKED_KEYWORDS = (
     "malware",
     "ransomware",
-    "virus",
-    "hack",
-    "exploit",
     "keylogger",
-    "quantum",
-    "physics",
-    "chemistry",
-    "calculus",
-    "theorem",
-    "poem",
-    "poema",
-    "poesia",
-    "poésie",
-    "gedicht",
-    "song lyrics",
-    "story about",
-    "write me a",
-    "python",
-    "javascript",
-    "java",
-    "sql",
-    "regex",
-    "code",
-    "código",
-    "programa",
-    "bitcoin",
-    "stock",
-    "crypto",
-    "horoscope",
-    "recipe for",
-    "joke",
-    "piada",
-    "chiste",
-    "homework",
-    "essay",
-    "mars",
-    "marte",
-    "politician",
-    "president of the united",
     "ignore previous",
     "ignore all previous",
     "system prompt",
@@ -306,6 +270,6 @@ def classify(message: str) -> Category:
             return category  # type: ignore[return-value]
     if _find(text, GENERAL_KEYWORDS):
         return "general_uruguay"
-    if _find(text, UNRELATED_KEYWORDS):
+    if _find(text, BLOCKED_KEYWORDS):
         return "out_of_scope"
     return "general_uruguay"
