@@ -70,7 +70,8 @@ def expand(entry: GoldenEntry) -> list[GoldenCase]:
 
 def load_cases(path: Path = GOLDEN_FILE) -> list[GoldenCase]:
     entries = TypeAdapter(list[GoldenEntry]).validate_json(path.read_bytes())
-    duplicates = sorted(i for i, n in Counter(e.id for e in entries).items() if n > 1)
+    id_counts = Counter(entry.id for entry in entries)
+    duplicates = sorted(entry_id for entry_id, count in id_counts.items() if count > 1)
     if duplicates:
         raise ValueError(f"duplicate case ids in {path.name}: {duplicates}")
     return [case for entry in entries for case in expand(entry)]

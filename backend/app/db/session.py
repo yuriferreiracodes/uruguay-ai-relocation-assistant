@@ -16,7 +16,9 @@ class DatabaseNotConfiguredError(RuntimeError):
 
 def async_url(url: str) -> str:
     """Accept the plain mysql:// URL most hosts hand out, and use the async driver."""
-    return url.replace("mysql://", "mysql+aiomysql://", 1) if url.startswith("mysql://") else url
+    if url.startswith("mysql://"):
+        return url.replace("mysql://", "mysql+aiomysql://", 1)
+    return url
 
 
 @lru_cache

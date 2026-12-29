@@ -3,7 +3,7 @@ import re
 from app.schemas.chat import Category, LanguageCode
 
 # Lowercase substrings, in every supported language. Order = priority.
-CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
+CATEGORY_KEYWORDS: dict[Category, tuple[str, ...]] = {
     "nationality": (
         "nationality",
         "nacionalidade",
@@ -285,27 +285,27 @@ OUT_OF_SCOPE_REPLY: dict[LanguageCode, str] = {
 }
 
 
-def _find(text: str, keywords: tuple[str, ...]) -> bool:
-    """True if any keyword occurs at the start of a word (so 'mate' won't match 'climate').
+def _keyword_pattern(keyword: str) -> str:
+    """Matches the keyword at the start of a word (so "mate" won't match "climate").
 
     A trailing space means a whole word: "car " matches "car" but not "career" or "carnival".
     """
-    return any(re.search(_pattern(k), text) for k in keywords)
+    word_end = r"\b" if keyword.endswith(" ") else ""
+    return rf"\b{re.escape(keyword.strip())}{word_end}"
 
 
-def _pattern(keyword: str) -> str:
-    end = r"\b" if keyword.endswith(" ") else ""
-    return rf"\b{re.escape(keyword.strip())}{end}"
+def _has_any_keyword(text: str, keywords: tuple[str, ...]) -> bool:
+    return any(re.search(_keyword_pattern(keyword), text) for keyword in keywords)
 
 
 def classify(message: str) -> Category:
     """Cheap keyword scope check. Lenient: unknown short/ambiguous text goes to the LLM."""
     text = re.sub(r"\s+", " ", message.lower())
     for category, keywords in CATEGORY_KEYWORDS.items():
-        if _find(text, keywords):
-            return category  # type: ignore[return-value]
-    if _find(text, GENERAL_KEYWORDS):
+        if _has_any_keyword(text, keywords):
+            return category
+    if _has_any_keyword(text, GENERAL_KEYWORDS):
         return "general_uruguay"
-    if _find(text, UNRELATED_KEYWORDS):
+    if _has_any_keyword(text, UNRELATED_KEYWORDS):
         return "out_of_scope"
     return "general_uruguay"

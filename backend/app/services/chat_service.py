@@ -1,12 +1,8 @@
-import logging
-
 from app.config import Settings
 from app.knowledge.retriever import Retriever
 from app.llm.base import LLMClient
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.scope import OUT_OF_SCOPE_REPLY, classify
-
-logger = logging.getLogger(__name__)
 
 
 class ChatService:

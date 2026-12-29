@@ -40,7 +40,7 @@ async def database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIter
     get_engine.cache_clear()
 
 
-def make_app(service: CostsService | None = None) -> httpx.AsyncClient:
+def make_client(service: CostsService | None = None) -> httpx.AsyncClient:
     app = create_app()
     costs = service or CostsService(get_settings(), httpx.AsyncClient(transport=openai_mock([])))
     app.dependency_overrides[get_costs_service] = lambda: costs
@@ -52,7 +52,7 @@ def make_app(service: CostsService | None = None) -> httpx.AsyncClient:
 
 @pytest.fixture
 async def client(admin_env: None, database: None) -> AsyncIterator[httpx.AsyncClient]:
-    async with make_app() as c:
+    async with make_client() as c:
         yield c
 
 
@@ -153,7 +153,7 @@ async def test_hidden_without_a_database(admin_env: None, monkeypatch: pytest.Mo
     monkeypatch.delenv("DATABASE_URL", raising=False)
     get_settings.cache_clear()
     get_engine.cache_clear()
-    async with make_app() as c:
+    async with make_client() as c:
         assert (await sign_in(c)).status_code == 404
         assert (await c.get("/api/admin/costs")).status_code == 404
 
@@ -163,7 +163,7 @@ async def test_hidden_in_production_without_a_session_secret(
 ) -> None:
     monkeypatch.delenv("SESSION_SECRET")
     get_settings.cache_clear()
-    async with make_app() as c:
+    async with make_client() as c:
         assert (await sign_in(c)).status_code == 404
 
 
@@ -173,7 +173,7 @@ async def test_development_cookie_works_over_http(
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.delenv("SESSION_SECRET")
     get_settings.cache_clear()
-    async with make_app() as c:
+    async with make_client() as c:
         c.base_url = httpx.URL("http://test")
         r = await sign_in(c)
         assert "secure" not in r.headers["set-cookie"].lower()
@@ -185,7 +185,7 @@ async def test_development_cookie_works_over_http(
 
 async def test_provider_error(admin_env: None, database: None) -> None:
     failing = CostsService(get_settings(), httpx.AsyncClient(transport=openai_mock([], 401)))
-    async with make_app(failing) as c:
+    async with make_client(failing) as c:
         await sign_in(c)
         r = await c.get("/api/admin/costs")
         assert r.status_code == 502
@@ -197,7 +197,7 @@ async def test_admin_requests_do_not_use_up_the_chat_limit(
 ) -> None:
     monkeypatch.setenv("RATE_LIMIT_REQUESTS", "2")
     get_settings.cache_clear()
-    async with make_app() as c:
+    async with make_client() as c:
         for _ in range(3):
             await c.get("/api/admin/costs")
         r = await c.post("/api/chat", json={"language": "en", "message": "Uruguay?"})
@@ -209,6 +209,6 @@ async def test_login_is_rate_limited(
 ) -> None:
     monkeypatch.setenv("RATE_LIMIT_REQUESTS", "2")
     get_settings.cache_clear()
-    async with make_app() as c:
+    async with make_client() as c:
         wrong = {**ADMIN, "password": "wrong password!!"}
         assert [(await sign_in(c, wrong)).status_code for _ in range(3)] == [401, 401, 429]
