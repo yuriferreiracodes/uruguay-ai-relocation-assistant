@@ -27,7 +27,7 @@ export async function sendChat(
   message: string,
   history: Message[],
 ): Promise<ChatResponse> {
-  const res = await fetch("/api/chat", {
+  const response = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -36,6 +36,6 @@ export async function sendChat(
       history: history.slice(-HISTORY_LIMIT).map(({ role, content }) => ({ role, content })),
     }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as ChatResponse;
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await response.json()) as ChatResponse;
 }

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
-// Line icons drawn in the text color. Decorative: the button text always says what it does.
+// Every icon here is decorative: a text or an aria-label next to it always says what it means.
+
+// Line icon drawn in the text color, for the buttons that also have a text.
 function Icon({ children }: { children: ReactNode }) {
   return (
     <svg
@@ -37,5 +39,32 @@ export function SignOutIcon() {
       <path d="M10 12h10" />
       <path d="M16 8l4 4-4 4" />
     </Icon>
+  );
+}
+
+// An arrow pointing up.
+export function SendIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M10 16V4M4.5 9.5 10 4l5.5 5.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// The letter "i" inside a circle.
+export function InfoIcon({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M10 9v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="10" cy="6.2" r="1.1" fill="currentColor" />
+    </svg>
   );
 }
