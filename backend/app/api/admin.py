@@ -2,6 +2,7 @@ import logging
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from functools import lru_cache
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,10 +37,14 @@ async def admin_db() -> AsyncIterator[AsyncSession]:
         yield session
 
 
-async def current_admin(request: Request, db: AsyncSession = Depends(admin_db)) -> User:
+def _is_active_admin(user: User) -> bool:
+    return user.is_active and user.role == Role.ADMIN
+
+
+async def current_admin(request: Request, db: Annotated[AsyncSession, Depends(admin_db)]) -> User:
     user_id = sessions.read_token(request.cookies.get(sessions.COOKIE_NAME, ""))
     user = await db.get(User, user_id) if user_id is not None else None
-    if user is None or not user.is_active or user.role != Role.ADMIN:
+    if user is None or not _is_active_admin(user):
         raise HTTPException(401, "Not signed in.")
     return user
 
@@ -52,12 +57,12 @@ def _dummy_hash() -> str:
 # Rate limited per IP, so passwords cannot be brute-forced.
 @router.post("/admin/login", dependencies=[Depends(enforce_rate_limit)])
 async def login(
-    body: LoginRequest, response: Response, db: AsyncSession = Depends(admin_db)
+    body: LoginRequest, response: Response, db: Annotated[AsyncSession, Depends(admin_db)]
 ) -> AdminSession:
     user = await users.get_by_email(db, body.email)
     # Check a hash even for unknown emails, so the response time does not reveal which exist.
     password_ok = verify_password(user.password_hash if user else _dummy_hash(), body.password)
-    if user is None or not password_ok or not user.is_active or user.role != Role.ADMIN:
+    if user is None or not password_ok or not _is_active_admin(user):
         raise HTTPException(401, LOGIN_FAILED)
 
     user.last_login_at = datetime.now(UTC)
@@ -80,7 +85,7 @@ async def logout(response: Response) -> None:
 
 
 @router.get("/admin/me", dependencies=[Depends(enforce_rate_limit)])
-async def me(admin: User = Depends(current_admin)) -> AdminSession:
+async def me(admin: Annotated[User, Depends(current_admin)]) -> AdminSession:
     return AdminSession(email=admin.email)
 
 
@@ -89,12 +94,10 @@ def get_costs_service() -> CostsService:
     return CostsService(get_settings())
 
 
-@router.get(
-    "/admin/costs",
-    response_model=CostsReport,
-    dependencies=[Depends(enforce_rate_limit), Depends(current_admin)],
-)
-async def costs(days: int = 30, service: CostsService = Depends(get_costs_service)) -> CostsReport:
+@router.get("/admin/costs", dependencies=[Depends(enforce_rate_limit), Depends(current_admin)])
+async def costs(
+    service: Annotated[CostsService, Depends(get_costs_service)], days: int = 30
+) -> CostsReport:
     if days not in PERIODS:
         raise HTTPException(422, "Invalid request.")
     try:
