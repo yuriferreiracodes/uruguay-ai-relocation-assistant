@@ -59,6 +59,33 @@ async def test_cache_avoids_second_fetch() -> None:
     assert calls == calls_after_first
 
 
+async def test_cached_page_gives_the_same_context() -> None:
+    r = make(httpx.MockTransport(lambda req: httpx.Response(200, text="<p>hello</p>")))
+    first = await r.retrieve("documents")
+    assert first.text
+    assert await r.retrieve("documents") == first
+
+
+async def test_redirect_to_another_domain_is_ignored() -> None:
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "evil.com":
+            return httpx.Response(200, text="<p>evil</p>")
+        return httpx.Response(302, headers={"location": "https://evil.com/"})
+
+    ctx = await make(httpx.MockTransport(handler)).retrieve("documents")
+    assert ctx.text is None
+    assert ctx.sources and all(s.retrieved_at is None for s in ctx.sources)
+
+
+async def test_page_without_text_is_only_a_link() -> None:
+    page = "<html><script>x=1</script></html>"
+    ctx = await make(httpx.MockTransport(lambda req: httpx.Response(200, text=page))).retrieve(
+        "documents"
+    )
+    assert ctx.text is None
+    assert ctx.sources and all(s.retrieved_at is None for s in ctx.sources)
+
+
 def test_only_official_domains_allowed() -> None:
     assert _is_allowed("https://www.gub.uy/tramites/x")
     assert _is_allowed("https://www.impo.com.uy")
