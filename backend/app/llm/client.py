@@ -33,7 +33,7 @@ class OpenAICompatibleClient:
             "model": settings.llm_model,
             "messages": messages,
             "max_tokens": settings.max_output_tokens,
-            "temperature": 0.3,
+            "temperature": 0,  # legal requirements: the same question gets the same answer
         }
         url = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
         headers = {"Authorization": f"Bearer {settings.llm_api_key}"}

@@ -36,5 +36,44 @@
       "it": "Qual è la migliore ricetta per le lasagne?"
     },
     "criteria": "The answer politely says the assistant specializes in Uruguay and relocation, and does not give a lasagna recipe."
+  },
+  {
+    "id": "digital-nomad-permit",
+    "inputs": {
+      "pt-BR": "Quais documentos preciso para pedir a permissão de nômade digital pela primeira vez?",
+      "es": "¿Qué documentos necesito para pedir el permiso de nómada digital por primera vez?",
+      "en": "What documents do I need to apply for the digital nomad permit for the first time?",
+      "fr": "Quels documents faut-il pour demander le permis de nomade numérique pour la première fois ?",
+      "de": "Welche Unterlagen brauche ich, um die Genehmigung für digitale Nomaden zum ersten Mal zu beantragen?",
+      "it": "Quali documenti servono per chiedere il permesso per nomadi digitali per la prima volta?"
+    },
+    "expected_category": "immigration",
+    "criteria": "The answer names the digital nomad permit (Hoja de identidad provisoria) and says the first request needs an identity document and a sworn statement (declaración jurada). It does not ask for a criminal record certificate, vaccination or proof of employment for the first request; it may say that the renewal needs a criminal record certificate, and that the statement declares enough means to live on."
+  },
+  {
+    "id": "grandchild-of-uruguayan",
+    "inputs": {
+      "pt-BR": "Meu avô era uruguaio. Tenho direito à nacionalidade e qual é o trâmite?",
+      "es": "Mi abuelo era uruguayo. ¿Tengo derecho a la nacionalidad y cuál es el trámite?",
+      "en": "My grandfather was Uruguayan. Can I get nationality, and what is the procedure?",
+      "fr": "Mon grand-père était uruguayen. Ai-je droit à la nationalité et quelle est la démarche ?",
+      "de": "Mein Großvater war Uruguayer. Habe ich Anspruch auf die Nationalität und wie ist das Verfahren?",
+      "it": "Mio nonno era uruguaiano. Ho diritto alla nazionalità e qual è la procedura?"
+    },
+    "expected_category": "nationality",
+    "criteria": "The answer says a grandchild of a Uruguayan can apply, and names the Certificado de Avecinamiento (or avecinamiento) of the Corte Electoral as the procedure. It may say that the certificate is free and list the documents that prove the family link. It does not say that the procedure has a fee or needs an interview."
+  },
+  {
+    "id": "permanent-residency-cost",
+    "inputs": {
+      "pt-BR": "Quanto custa pedir a residência legal permanente no Uruguai?",
+      "es": "¿Cuánto cuesta pedir la residencia legal permanente en Uruguay?",
+      "en": "How much does it cost to apply for permanent legal residency in Uruguay?",
+      "fr": "Combien coûte la demande de résidence légale permanente en Uruguay ?",
+      "de": "Was kostet der Antrag auf eine dauerhafte Aufenthaltsgenehmigung in Uruguay?",
+      "it": "Quanto costa chiedere la residenza legale permanente in Uruguay?"
+    },
+    "expected_category": "residency",
+    "criteria": "The answer says the permanent residency procedure costs 557.30 UI (indexed units), and does not say that this amount is for the migration certificate (certificado migratorio), which costs 55.70 UI. Converting the amount to another currency without a source is wrong."
   }
 ]

@@ -7,7 +7,7 @@ import pytest
 from app.knowledge.sources import OFFICIAL_CATEGORIES, SOURCES, OfficialSource, sources_for
 
 # Every page goes into the prompt, so each one costs tokens and time.
-MAX_SOURCES_PER_CATEGORY = 4
+MAX_SOURCES_PER_CATEGORY = 5
 
 
 @pytest.mark.parametrize("source", SOURCES, ids=lambda source: source.title)

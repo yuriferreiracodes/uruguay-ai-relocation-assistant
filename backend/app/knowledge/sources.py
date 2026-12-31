@@ -37,8 +37,13 @@ SOURCES: tuple[OfficialSource, ...] = (
         frozenset({"residency", "immigration"}),
     ),
     OfficialSource(
-        "Hoja de identidad provisoria y nómadas digitales (gub.uy)",
+        "Hoja de identidad provisoria: común y nómada digital (gub.uy)",
         "https://www.gub.uy/tramites/hoja-identidad-provisoria",
+        frozenset({"immigration"}),
+    ),
+    OfficialSource(
+        "Hoja de identidad provisoria para nómades digitales (Uruguay XXI)",
+        "https://www.uruguayxxi.gub.uy/es/noticias/articulo/nomades-digitales-podran-vivir-y-trabajar-legalmente-en-uruguay/",
         frozenset({"immigration"}),
     ),
     OfficialSource(

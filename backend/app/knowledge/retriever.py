@@ -16,7 +16,7 @@ from app.schemas.chat import Source
 logger = logging.getLogger(__name__)
 
 # Every page in sources.py fits today. This only guards the prompt against a page that grows.
-MAX_CHARS_PER_SOURCE = 18000
+MAX_CHARS_PER_SOURCE = 20000
 
 
 @dataclass
@@ -38,9 +38,39 @@ def _is_allowed(url: str) -> bool:
 
 
 def _html_to_text(raw: str) -> str:
+    """The text of the page, keeping its headings and lists as Markdown.
+
+    One page often covers several cases (a common and a digital nomad permit). Without its
+    structure, the LLM mixes the requirements of one case with another.
+    """
     raw = re.sub(r"(?is)<(script|style|noscript|svg|nav|header|footer)\b.*?</\1>", " ", raw)
-    text = html.unescape(re.sub(r"(?s)<[^>]+>", " ", raw))
-    return re.sub(r"\s+", " ", text).strip()
+    depth = 0  # of nested lists
+
+    def mark(match: re.Match[str]) -> str:
+        nonlocal depth
+        closing, tag = match[1], match[2].lower()
+        if tag in ("ul", "ol"):
+            depth = max(0, depth - 1) if closing else depth + 1
+            return "\n"
+        if tag == "li" and not closing:
+            return "\n" + "  " * (depth - 1) + "- "
+        if re.fullmatch("h[1-6]", tag):
+            return "\n" if closing else "\n## "
+        if tag in ("strong", "b"):
+            return "**"
+        return "\n" if tag == "br" or (closing and tag in ("p", "div", "tr", "li")) else " "
+
+    raw = re.sub(r"(?s)<!--.*?-->|<![^>]*>|\s+", " ", raw)
+    text = html.unescape(re.sub(r"<(/?)([a-zA-Z][a-zA-Z0-9]*)[^>]*>", mark, raw))
+    text = text.replace("****", "")  # empty bold tags
+    lines = [re.sub(r"(?<=\S)\s+", " ", line).rstrip() for line in text.split("\n")]
+    # gub.uy writes the title of each case as a bold list item: make it a real heading.
+    lines = [re.sub(r"^\s*(?:- )?\*\*([^*]+?):? ?\*\*$", r"### \1", line) for line in lines]
+    return "\n".join(
+        line if line.lstrip().startswith("- ") else line.lstrip()  # only lists are indented
+        for line in lines
+        if line.strip(" -*#")
+    )
 
 
 class Retriever:

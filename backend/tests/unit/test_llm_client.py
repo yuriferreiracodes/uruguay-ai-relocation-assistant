@@ -29,6 +29,7 @@ async def test_request_shape_and_language() -> None:
     assert res.text == "hola"
     body = cast(dict[str, Any], seen["body"])
     assert body["max_tokens"] == 600
+    assert body["temperature"] == 0
     msgs = cast(list[dict[str, str]], body["messages"])
     assert "Portuguese (Brazil)" in msgs[0]["content"]
     assert "CTX" in msgs[0]["content"]

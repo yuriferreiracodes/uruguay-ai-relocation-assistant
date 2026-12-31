@@ -12,7 +12,9 @@ def test_prompt_defaults_to_today() -> None:
     assert datetime.now(UTC).strftime("%Y-%m-%d") in build_system_prompt("en", None)
 
 
-def test_context_is_appended_as_official_context() -> None:
+def test_context_is_followed_by_the_rules_to_use_it() -> None:
     prompt = build_system_prompt("es", "Residencia legal: requisitos")
-    assert prompt.endswith("Official context:\nResidencia legal: requisitos")
+    context = prompt.index("Official context:\nResidencia legal: requisitos")
+    assert context < prompt.index("How to use the official context above:")
+    assert "How to use" not in build_system_prompt("es", None)
     assert "Spanish" in prompt
