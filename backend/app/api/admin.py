@@ -94,14 +94,17 @@ def get_costs_service() -> CostsService:
     return CostsService(get_settings())
 
 
-@router.get("/admin/costs", dependencies=[Depends(enforce_rate_limit), Depends(current_admin)])
+# No rate limit: it needs a login, and changing the period only reads the service's memory.
+@router.get("/admin/costs", dependencies=[Depends(current_admin)])
 async def costs(
-    service: Annotated[CostsService, Depends(get_costs_service)], days: int = 30
+    service: Annotated[CostsService, Depends(get_costs_service)],
+    days: int = 30,
+    refresh: bool = False,
 ) -> CostsReport:
     if days not in PERIODS:
         raise HTTPException(422, "Invalid request.")
     try:
-        return await service.report(days)
+        return await service.report(days, refresh=refresh)
     except CostsUnavailableError as exc:
         logger.warning("costs report failed: %s", type(exc).__name__)
         raise HTTPException(502, "Could not read usage from the provider.") from exc

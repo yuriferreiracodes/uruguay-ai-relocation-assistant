@@ -6,13 +6,19 @@ from app.knowledge.retriever import RetrievedContext
 from app.llm.base import LLMError, LLMTimeoutError
 from app.schemas.chat import LanguageCode, Source
 from app.services.scope import OUT_OF_SCOPE_REPLY
-from tests.conftest import FakeLLM, FakeRetriever, chat_body
+from tests.conftest import FakeLLM, FakeRetriever, answer_events, chat_body
 
 
 async def test_chat_ok(client: httpx.AsyncClient, llm: FakeLLM) -> None:
     r = await client.post("/api/chat", json=chat_body())
     assert r.status_code == 200
-    assert r.json() == {"answer": "fake answer", "sources": [], "category": "residency"}
+    assert r.headers["content-type"] == "application/x-ndjson"
+    assert answer_events(r) == [
+        {"type": "start", "category": "residency", "sources": []},
+        {"type": "text", "text": "fake "},
+        {"type": "text", "text": "answer"},
+        {"type": "end"},
+    ]
     assert len(llm.calls) == 1
 
 
@@ -24,7 +30,7 @@ async def test_sources_returned_with_retrieval(
 
     r = await client.post("/api/chat", json=chat_body())
 
-    assert r.json()["sources"][0]["title"] == "IMPO"
+    assert answer_events(r)[0]["sources"][0]["title"] == "IMPO"
     assert llm.calls[0]["context"] == "official text"
     assert retriever.categories == ["residency"]
 
@@ -44,11 +50,11 @@ async def test_out_of_scope_skips_llm(
     client: httpx.AsyncClient, llm: FakeLLM, language: LanguageCode
 ) -> None:
     r = await client.post("/api/chat", json=chat_body("write python malware", language=language))
-    assert r.json() == {
-        "answer": OUT_OF_SCOPE_REPLY[language],
-        "sources": [],
-        "category": "out_of_scope",
-    }
+    assert answer_events(r) == [
+        {"type": "start", "category": "out_of_scope", "sources": []},
+        {"type": "text", "text": OUT_OF_SCOPE_REPLY[language]},
+        {"type": "end"},
+    ]
     assert llm.calls == []
 
 
@@ -65,6 +71,15 @@ async def test_llm_errors_hide_details(
     llm.error = error
     r = await client.post("/api/chat", json=chat_body())
     assert r.status_code == status
+    assert "secret-test-key" not in r.text
+
+
+async def test_answer_cut_by_an_llm_error_has_no_end(
+    client: httpx.AsyncClient, llm: FakeLLM
+) -> None:
+    llm.error_after_text = LLMError("boom secret-test-key")
+    r = await client.post("/api/chat", json=chat_body())
+    assert [event["type"] for event in answer_events(r)] == ["start", "text", "text"]
     assert "secret-test-key" not in r.text
 
 

@@ -19,7 +19,7 @@ def to_test_case(case: GoldenCase, answer: Answer) -> LLMTestCase:
     return LLMTestCase(
         name=case.id,
         input=case.input,
-        actual_output=answer.response.answer,
+        actual_output=answer.text,
         retrieval_context=[context] if context else None,
     )
 
@@ -46,6 +46,6 @@ def unfetched_sources(answer: Answer) -> list[str]:
     An answer graded without them says nothing about the prompt: a low score may only
     mean a gub.uy page was down during the run.
     """
-    if answer.response.category not in OFFICIAL_CATEGORIES:
+    if answer.category not in OFFICIAL_CATEGORIES:
         return []  # these categories only return links, never fetched pages
-    return [s.url for s in answer.response.sources if s.retrieved_at is None]
+    return [s.url for s in answer.sources if s.retrieved_at is None]

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from app.config import Settings
 from app.knowledge.retriever import RetrievedContext, Retriever
 from app.llm.client import OpenAICompatibleClient
-from app.schemas.chat import ChatRequest, ChatResponse, LanguageCode
+from app.schemas.chat import AnswerStart, AnswerText, Category, ChatRequest, LanguageCode, Source
 from app.services.chat_service import ChatService
 
 
@@ -21,7 +21,9 @@ class RecordingRetriever(Retriever):
 
 @dataclass(frozen=True)
 class Answer:
-    response: ChatResponse
+    text: str
+    category: Category
+    sources: list[Source]
     context: RetrievedContext | None
 
 
@@ -35,5 +37,11 @@ class Chat:
     async def ask(self, language: LanguageCode, message: str) -> Answer:
         self._retriever.last = None
         request = ChatRequest.model_validate({"language": language, "message": message})
-        response = await self._service.handle(request)
-        return Answer(response=response, context=self._retriever.last)
+        events = [event async for event in self._service.stream(request)]
+        start = next(event for event in events if isinstance(event, AnswerStart))
+        return Answer(
+            text="".join(event.text for event in events if isinstance(event, AnswerText)),
+            category=start.category,
+            sources=start.sources,
+            context=self._retriever.last,
+        )

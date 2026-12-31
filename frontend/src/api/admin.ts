@@ -25,6 +25,8 @@ export interface CostsReport {
   remaining_usd: number | null;
   totals: UsageTotals | null;
   days: DailyUsage[];
+  updated_at: string | null; // when the backend read the provider
+  stale: boolean; // the provider could not be read now: these are the last known numbers
 }
 
 export class AdminError extends Error {
@@ -48,7 +50,9 @@ async function requestAdmin<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export const fetchCosts = (days: Period) => requestAdmin<CostsReport>(`costs?days=${days}`);
+// The backend keeps the numbers for a few minutes; `refresh` makes it read the provider again.
+export const fetchCosts = (days: Period, refresh = false) =>
+  requestAdmin<CostsReport>(`costs?days=${days}${refresh ? "&refresh=true" : ""}`);
 export const fetchSession = () => requestAdmin<AdminSession>("me");
 export const logout = () => requestAdmin<void>("logout", { method: "POST" });
 export const login = (email: string, password: string) =>

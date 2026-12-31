@@ -31,13 +31,16 @@ const NEXT_TOPICS = 2; // suggested after an answer
 export default function ChatPage({ language, onNewConversation }: Props) {
   const text = getTranslations(language);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [unfinishedAnswer, setUnfinishedAnswer] = useState<Message | null>(null);
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastQuestionRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const lastQuestionIndex = messages.map(({ role }) => role).lastIndexOf("user");
-  const answerArrived = messages.length > 0 && lastQuestionIndex < messages.length - 1;
+  // Same place and key while it is written and when it is done, so React keeps the element.
+  const shownMessages = unfinishedAnswer ? [...messages, unfinishedAnswer] : messages;
+  const lastQuestionIndex = shownMessages.map(({ role }) => role).lastIndexOf("user");
+  const answerStarted = shownMessages.length > 0 && lastQuestionIndex < shownMessages.length - 1;
   const topicsNotAsked = text.topics.filter(
     ({ question }) => !messages.some(({ content }) => content === question),
   );
@@ -48,22 +51,26 @@ export default function ChatPage({ language, onNewConversation }: Props) {
   }, []);
 
   useEffect(() => {
-    if (messages.length === 0) return;
-    if (answerArrived) {
+    if (lastQuestionIndex < 0) return;
+    if (answerStarted && !failure) {
       // Show the question and the start of the answer instead of the answer's end, so the
-      // user doesn't have to scroll up to start reading.
+      // user doesn't have to scroll up to start reading. Only once: the text that follows,
+      // and its end, must not move the page while the user reads.
       lastQuestionRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     } else {
       bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "end" });
     }
-  }, [messages.length, answerArrived, loading, failure]);
+  }, [lastQuestionIndex, answerStarted, failure]);
 
   async function requestAnswer(pending: PendingQuestion) {
     setLoading(true);
     setFailure(null);
+    setUnfinishedAnswer(null);
     try {
-      const { answer, sources } = await sendChat(language, pending.question, pending.history);
-      setMessages((current) => [...current, { role: "assistant", content: answer, sources }]);
+      const { question, history } = pending;
+      const answer = await sendChat(language, question, history, setUnfinishedAnswer);
+      setMessages((current) => [...current, answer]);
+      setUnfinishedAnswer(null);
     } catch (error) {
       setFailure({ pending, message: failureMessage(error, text) });
     } finally {
@@ -94,7 +101,8 @@ export default function ChatPage({ language, onNewConversation }: Props) {
       </header>
 
       <main className="chat-scroll">
-        <div className="column conversation" aria-live="polite">
+        {/* aria-busy: screen readers wait for the whole answer instead of reading each piece. */}
+        <div className="column conversation" aria-live="polite" aria-busy={loading}>
           {messages.length === 0 && (
             <section className="greeting">
               <h2>{text.greeting}</h2>
@@ -102,7 +110,7 @@ export default function ChatPage({ language, onNewConversation }: Props) {
               <TopicList label={text.suggested} topics={text.topics} onAsk={askQuestion} />
             </section>
           )}
-          {messages.map(({ role, content, sources }, index) =>
+          {shownMessages.map(({ role, content, sources }, index) =>
             role === "user" ? (
               <div key={index} className="question" ref={index === lastQuestionIndex ? lastQuestionRef : null}>
                 <span className="visually-hidden">{text.you}: </span>
@@ -112,7 +120,7 @@ export default function ChatPage({ language, onNewConversation }: Props) {
               <Answer key={index} content={content} sources={sources ?? NO_SOURCES} text={text} />
             ),
           )}
-          {answerArrived && topicsNotAsked.length > 0 && (
+          {answerStarted && !loading && !failure && topicsNotAsked.length > 0 && (
             <section className="next-topics">
               <p className="muted">{text.suggested}</p>
               <TopicList
@@ -122,7 +130,7 @@ export default function ChatPage({ language, onNewConversation }: Props) {
               />
             </section>
           )}
-          {loading && <Thinking text={text} />}
+          {loading && !answerStarted && <Thinking text={text} />}
           {failure && (
             <div className="error" role="alert">
               <AlertIcon />

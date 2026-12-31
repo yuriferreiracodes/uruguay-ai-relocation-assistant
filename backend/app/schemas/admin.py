@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -28,6 +30,8 @@ class CostsReport(BaseModel):
     remaining_usd: float | None = None
     totals: UsageTotals | None = None
     days: list[DailyUsage] = []
+    updated_at: datetime | None = None  # when the provider was read
+    stale: bool = False  # True when it could not be read now: these are the last known numbers
 
 
 class LoginRequest(BaseModel):
