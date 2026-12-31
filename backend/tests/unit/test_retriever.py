@@ -1,9 +1,14 @@
 from typing import get_args
 
 import httpx
+import pytest
 
 from app.config import get_settings
-from app.knowledge.retriever import Retriever, _is_allowed  # pyright: ignore[reportPrivateUsage]
+from app.knowledge.retriever import (
+    MAX_CHARS_PER_SOURCE,
+    Retriever,
+    _is_allowed,  # pyright: ignore[reportPrivateUsage]
+)
 from app.knowledge.sources import OFFICIAL_CATEGORIES
 from app.schemas.chat import Category
 
@@ -20,9 +25,48 @@ async def test_official_category_retrieves_content_and_sources() -> None:
     page = "<html><script>x=1</script><body><h1>Residencia</h1><p>Requisitos</p></body></html>"
     r = make(httpx.MockTransport(lambda req: httpx.Response(200, text=page)))
     ctx = await r.retrieve("residency")
-    assert ctx.text and "Residencia Requisitos" in ctx.text and "x=1" not in ctx.text
+    assert ctx.text and "## Residencia\nRequisitos" in ctx.text and "x=1" not in ctx.text
     assert ctx.sources and all(s.retrieved_at for s in ctx.sources)
     assert all(_is_allowed(s.url) for s in ctx.sources)
+
+
+async def test_each_case_of_a_page_keeps_its_own_requirements() -> None:
+    """Without the titles and lists, the LLM asked digital nomads for the common documents."""
+    page = """
+    <h3>Requisitos</h3><ul>
+      <li><p><strong>Permiso com&uacute;n:</strong></p><ul><li>Antecedentes</li></ul></li>
+      <li><p><strong>N&oacute;mada digital:</strong></p><ul><li>Declaraci&oacute;n</li></ul></li>
+    </ul><h4>Costos</h4><p>55 UI</p>"""
+    ctx = await make(httpx.MockTransport(lambda req: httpx.Response(200, text=page))).retrieve(
+        "immigration"
+    )
+    expected = """
+## Requisitos
+### Permiso común
+  - Antecedentes
+### Nómada digital
+  - Declaración
+## Costos
+55 UI"""
+    assert ctx.text and expected in ctx.text
+
+
+async def test_the_end_of_a_long_page_is_read() -> None:
+    """Residencia legal permanente has 17,800 characters, with the costs after 12,900."""
+    page = f"<p>{'x' * 17_800} last requirement</p>"
+    ctx = await make(httpx.MockTransport(lambda req: httpx.Response(200, text=page))).retrieve(
+        "residency"
+    )
+    assert ctx.text and "last requirement" in ctx.text
+
+
+async def test_a_page_over_the_limit_is_cut_and_logged(caplog: pytest.LogCaptureFixture) -> None:
+    page = f"<p>{'x' * MAX_CHARS_PER_SOURCE} too far</p>"
+    ctx = await make(httpx.MockTransport(lambda req: httpx.Response(200, text=page))).retrieve(
+        "residency"
+    )
+    assert ctx.text and "too far" not in ctx.text
+    assert "the end was cut" in caplog.text
 
 
 async def test_non_official_category_returns_links_without_fetching() -> None:
