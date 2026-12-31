@@ -8,17 +8,17 @@ interface Props {
 }
 
 // **bold** or [label](http(s)://url). Only http(s) links, so "javascript:" URLs never render.
-const INLINE = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gs;
+const BOLD_OR_LINK = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gs;
 
 // Turns **bold** and [links](url) into React elements without using innerHTML.
 function renderInline(content: string, keyPrefix = ""): ReactNode[] {
   const nodes: ReactNode[] = [];
-  let last = 0;
-  for (const match of content.matchAll(INLINE)) {
-    const start = match.index ?? 0;
-    if (start > last) nodes.push(content.slice(last, start));
+  let plainTextStart = 0;
+  for (const match of content.matchAll(BOLD_OR_LINK)) {
+    const [markup, bold, label, url] = match;
+    const start = match.index;
     const key = `${keyPrefix}${start}`;
-    const [, bold, label, url] = match;
+    if (start > plainTextStart) nodes.push(content.slice(plainTextStart, start));
     if (bold !== undefined) {
       nodes.push(<strong key={key}>{renderInline(bold, `${key}-`)}</strong>);
     } else {
@@ -28,16 +28,18 @@ function renderInline(content: string, keyPrefix = ""): ReactNode[] {
         </a>,
       );
     }
-    last = start + match[0].length;
+    plainTextStart = start + markup.length;
   }
-  if (last < content.length) nodes.push(content.slice(last));
+  if (plainTextStart < content.length) nodes.push(content.slice(plainTextStart));
   return nodes;
 }
 
 // "2026-11-05" -> "11/05/2026" (US format). Parsed by hand to avoid time zone shifts.
 function formatUsDate(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
-  return match ? `${match[2]}/${match[3]}/${match[1]}` : isoDate;
+  if (!match) return isoDate;
+  const [, year, month, day] = match;
+  return `${month}/${day}/${year}`;
 }
 
 export default function MessageBubble({ message, text }: Props) {
@@ -51,15 +53,15 @@ export default function MessageBubble({ message, text }: Props) {
         <div className="sources">
           <strong>{text.officialSources}</strong>
           <ul>
-            {message.sources.map((s) => (
-              <li key={s.url}>
-                <a href={s.url} target="_blank" rel="noopener noreferrer">
-                  {s.title}
+            {message.sources.map((source) => (
+              <li key={source.url}>
+                <a href={source.url} target="_blank" rel="noopener noreferrer">
+                  {source.title}
                 </a>
-                {s.retrieved_at && (
+                {source.retrieved_at && (
                   <span className="muted">
                     {" "}
-                    · {text.retrievedOn.replace("{date}", formatUsDate(s.retrieved_at))}
+                    · {text.retrievedOn.replace("{date}", formatUsDate(source.retrieved_at))}
                   </span>
                 )}
               </li>

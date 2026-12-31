@@ -44,7 +44,7 @@ class ChatRequest(BaseModel):
     language: LanguageCode
     message: str
     history: list[ChatMessage] = Field(
-        default_factory=lambda: list[ChatMessage](), max_length=MAX_HISTORY_INPUT
+        default_factory=list[ChatMessage], max_length=MAX_HISTORY_INPUT
     )
 
     @field_validator("message")
@@ -66,5 +66,5 @@ class Source(BaseModel):
 
 class ChatResponse(BaseModel):
     answer: str
-    sources: list[Source] = Field(default_factory=lambda: list[Source]())
+    sources: list[Source] = Field(default_factory=list[Source])
     category: Category

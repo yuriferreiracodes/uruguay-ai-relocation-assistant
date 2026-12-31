@@ -13,9 +13,8 @@ def _float(name: str) -> float | None:
     return float(raw) if raw else None
 
 
-def _bool(name: str, default: bool = False) -> bool:
-    raw = os.environ.get(name)
-    return raw.lower() in {"1", "true", "yes"} if raw else default
+def _bool(name: str) -> bool:
+    return os.environ.get(name, "").lower() in {"1", "true", "yes"}
 
 
 @dataclass(frozen=True)
@@ -38,7 +37,7 @@ class Settings:
     openai_admin_key: str = field(repr=False)
     openai_project_id: str
     monthly_budget_usd: float | None
-    # MySQL. Optional: without it the app runs as before and only the DB commands are unavailable.
+    # MySQL. Optional: without it the chat still works, but not the admin panel or app.cli.
     database_url: str = field(repr=False)  # holds the database password
 
 

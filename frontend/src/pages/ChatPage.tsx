@@ -1,73 +1,69 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { type Message, sendChat } from "../api/chat";
 import Flag from "../components/Flag";
+import { InfoIcon, SendIcon } from "../components/Icons";
 import MessageBubble from "../components/MessageBubble";
-import { type LanguageCode, t } from "../i18n";
+import { getTranslations, type LanguageCode } from "../i18n";
 
 interface Props {
   language: LanguageCode;
-  onNewConversation: () => void;
+  onNewConversation: () => void; // leaves this page, so its messages go away with it
 }
 
-interface Pending {
-  text: string;
+// A question and the conversation before it: all that is needed to send it, or to retry it.
+interface PendingQuestion {
+  question: string;
   history: Message[];
 }
 
 export default function ChatPage({ language, onNewConversation }: Props) {
-  const text = t(language);
+  const text = getTranslations(language);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState<Pending | null>(null);
+  const [failedQuestion, setFailedQuestion] = useState<PendingQuestion | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const last = messages[messages.length - 1];
-    // When a new answer arrives, show the question and the start of the answer instead
-    // of the answer's end, so the user doesn't have to scroll up to start reading.
-    // The answer bubble is right before the bottom marker, and the question right before it.
-    const answer = bottomRef.current?.previousElementSibling;
-    const target = answer?.previousElementSibling ?? answer;
-    if (last?.role === "assistant" && !loading && !failed && target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    const bottom = bottomRef.current;
+    const lastMessage = messages[messages.length - 1];
+    const answerArrived = lastMessage?.role === "assistant" && !loading && !failedQuestion;
+    if (answerArrived) {
+      // Show the question and the start of the answer instead of the answer's end, so the
+      // user doesn't have to scroll up to start reading.
+      // The answer bubble is right before the bottom marker, and the question right before it.
+      const answerBubble = bottom?.previousElementSibling;
+      const questionBubble = answerBubble?.previousElementSibling;
+      questionBubble?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      bottom?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages, loading, failed]);
+  }, [messages, loading, failedQuestion]);
 
-  async function run(pending: Pending) {
+  async function requestAnswer(pending: PendingQuestion) {
     setLoading(true);
-    setFailed(null);
+    setFailedQuestion(null);
     try {
-      const res = await sendChat(language, pending.text, pending.history);
-      setMessages((m) => [...m, { role: "assistant", content: res.answer, sources: res.sources }]);
+      const { answer, sources } = await sendChat(language, pending.question, pending.history);
+      setMessages((current) => [...current, { role: "assistant", content: answer, sources }]);
     } catch {
-      setFailed(pending);
+      setFailedQuestion(pending);
     } finally {
       setLoading(false);
     }
   }
 
-  function send(raw: string) {
-    const question = raw.trim();
+  function askQuestion(rawQuestion: string) {
+    const question = rawQuestion.trim();
     if (!question || loading) return;
     setInput("");
-    const pending = { text: question, history: messages };
     setMessages([...messages, { role: "user", content: question }]);
-    void run(pending);
+    void requestAnswer({ question, history: messages });
   }
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    send(input);
-  }
-
-  function reset() {
-    setMessages([]);
-    setFailed(null);
-    setInput("");
-    onNewConversation();
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    askQuestion(input);
   }
 
   return (
@@ -80,7 +76,7 @@ export default function ChatPage({ language, onNewConversation }: Props) {
           <p className="muted">{text.tagline}</p>
         </div>
         <div className="header-actions">
-          <button className="btn small" onClick={reset} disabled={loading}>
+          <button className="btn small" onClick={onNewConversation} disabled={loading}>
             {text.newConversation}
           </button>
         </div>
@@ -90,9 +86,9 @@ export default function ChatPage({ language, onNewConversation }: Props) {
         <section className="chips-section">
           <p className="muted">{text.suggested}</p>
           <div className="chips">
-            {text.chips.map((c) => (
-              <button key={c.label} className="btn chip" onClick={() => send(c.question)}>
-                {c.label}
+            {text.chips.map(({ label, question }) => (
+              <button key={label} className="btn chip" onClick={() => askQuestion(question)}>
+                {label}
               </button>
             ))}
           </div>
@@ -105,8 +101,8 @@ export default function ChatPage({ language, onNewConversation }: Props) {
             <p>{text.greeting}</p>
           </div>
         )}
-        {messages.map((m, i) => (
-          <MessageBubble key={i} message={m} text={text} />
+        {messages.map((message, index) => (
+          <MessageBubble key={index} message={message} text={text} />
         ))}
         {loading && (
           <div className="bubble assistant loading">
@@ -118,10 +114,10 @@ export default function ChatPage({ language, onNewConversation }: Props) {
             </span>
           </div>
         )}
-        {failed && (
+        {failedQuestion && (
           <div className="error" role="alert">
             {text.error}{" "}
-            <button className="btn small" onClick={() => void run(failed)}>
+            <button className="btn small" onClick={() => void requestAnswer(failedQuestion)}>
               {text.retry}
             </button>
           </div>
@@ -129,7 +125,7 @@ export default function ChatPage({ language, onNewConversation }: Props) {
         <div ref={bottomRef} />
       </section>
 
-      <form className="composer" onSubmit={onSubmit}>
+      <form className="composer" onSubmit={handleSubmit}>
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -144,24 +140,11 @@ export default function ChatPage({ language, onNewConversation }: Props) {
           aria-label={text.send}
           title={text.send}
         >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path
-              d="M10 16V4M4.5 9.5 10 4l5.5 5.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <SendIcon />
         </button>
       </form>
       <p className="disclaimer" role="note">
-        <svg className="disclaimer-icon" viewBox="0 0 20 20" aria-hidden="true">
-          <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M10 9v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="10" cy="6.2" r="1.1" fill="currentColor" />
-        </svg>
+        <InfoIcon className="disclaimer-icon" />
         <span>
           <strong>{text.disclaimerLead}</strong> {text.disclaimer}
         </span>

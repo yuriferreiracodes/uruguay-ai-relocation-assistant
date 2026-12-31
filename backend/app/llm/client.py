@@ -20,32 +20,32 @@ class OpenAICompatibleClient:
         history: list[ChatMessage],
         context: str | None = None,
     ) -> LLMResponse:
-        s = self._settings
-        if not s.llm_api_key:
+        settings = self._settings
+        if not settings.llm_api_key:
             raise LLMError("LLM_API_KEY is not configured")
 
         messages: list[dict[str, str]] = [
             {"role": "system", "content": build_system_prompt(language, context)},
-            *({"role": m.role, "content": m.content} for m in history),
+            *({"role": turn.role, "content": turn.content} for turn in history),
             {"role": "user", "content": message},
         ]
         payload = {
-            "model": s.llm_model,
+            "model": settings.llm_model,
             "messages": messages,
-            "max_tokens": s.max_output_tokens,
+            "max_tokens": settings.max_output_tokens,
             "temperature": 0.3,
         }
-        url = f"{s.llm_base_url.rstrip('/')}/chat/completions"
-        headers = {"Authorization": f"Bearer {s.llm_api_key}"}
+        url = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
+        headers = {"Authorization": f"Bearer {settings.llm_api_key}"}
 
         try:
             if self._http is not None:
-                resp = await self._http.post(url, json=payload, headers=headers)
+                response = await self._http.post(url, json=payload, headers=headers)
             else:
-                async with httpx.AsyncClient(timeout=s.llm_timeout_seconds) as http:
-                    resp = await http.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
-            text = resp.json()["choices"][0]["message"]["content"]
+                async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as http:
+                    response = await http.post(url, json=payload, headers=headers)
+            response.raise_for_status()
+            text = response.json()["choices"][0]["message"]["content"]
         except httpx.TimeoutException as exc:
             raise LLMTimeoutError("LLM request timed out") from exc
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:

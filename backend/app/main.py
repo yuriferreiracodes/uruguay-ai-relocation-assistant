@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from app.api import admin, chat, health
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -21,7 +22,7 @@ def create_app(static_dir: Path = STATIC_DIR) -> FastAPI:
 
     @app.exception_handler(Exception)
     async def _unexpected(_: Request, exc: Exception) -> JSONResponse:
-        logging.getLogger(__name__).exception("unhandled error", exc_info=exc)
+        logger.exception("unhandled error", exc_info=exc)
         return JSONResponse({"detail": "Something went wrong."}, status_code=500)
 
     app.include_router(health.router, prefix="/api")

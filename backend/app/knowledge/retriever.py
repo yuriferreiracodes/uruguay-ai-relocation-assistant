@@ -21,12 +21,19 @@ MAX_CHARS_PER_SOURCE = 1500
 @dataclass
 class RetrievedContext:
     text: str | None = None
-    sources: list[Source] = field(default_factory=lambda: list[Source]())
+    sources: list[Source] = field(default_factory=list[Source])
+
+
+@dataclass(frozen=True)
+class _Page:
+    text: str
+    retrieved_at: str  # YYYY-MM-DD (UTC)
+    cached_at: float  # time.monotonic() value, only used to expire the cache
 
 
 def _is_allowed(url: str) -> bool:
     host = urlparse(url).hostname or ""
-    return any(host == d or host.endswith(f".{d}") for d in ALLOWED_DOMAINS)
+    return any(host == domain or host.endswith(f".{domain}") for domain in ALLOWED_DOMAINS)
 
 
 def _html_to_text(raw: str) -> str:
@@ -41,7 +48,7 @@ class Retriever:
     def __init__(self, settings: Settings, http: httpx.AsyncClient | None = None) -> None:
         self._settings = settings
         self._http = http
-        self._cache: dict[str, tuple[float, str, str]] = {}
+        self._cache: dict[str, _Page] = {}
 
     async def retrieve(self, category: str) -> RetrievedContext:
         selected = sources_for(category)
@@ -52,44 +59,52 @@ class Retriever:
             # there is nothing to retrieve and no retrieval date to report.
             return RetrievedContext(sources=[Source(title=s.title, url=s.url) for s in selected])
 
-        results = await asyncio.gather(
-            *(self._fetch(s.url) for s in selected), return_exceptions=True
+        pages = await asyncio.gather(
+            *(self._get_page(source.url) for source in selected), return_exceptions=True
         )
         sources: list[Source] = []
-        parts: list[str] = []
-        for src, res in zip(selected, results, strict=True):
-            if isinstance(res, BaseException) or res is None:
-                sources.append(Source(title=src.title, url=src.url))
+        texts: list[str] = []
+        for source, page in zip(selected, pages, strict=True):
+            if isinstance(page, BaseException) or page is None:
+                sources.append(Source(title=source.title, url=source.url))
                 continue
-            text, retrieved_at = res
-            sources.append(Source(title=src.title, url=src.url, retrieved_at=retrieved_at))
-            parts.append(f"[{src.title} — {src.url} — retrieved {retrieved_at}]\n{text}")
-        return RetrievedContext(text="\n\n".join(parts) or None, sources=sources)
+            sources.append(
+                Source(title=source.title, url=source.url, retrieved_at=page.retrieved_at)
+            )
+            texts.append(
+                f"[{source.title} — {source.url} — retrieved {page.retrieved_at}]\n{page.text}"
+            )
+        return RetrievedContext(text="\n\n".join(texts) or None, sources=sources)
 
-    async def _fetch(self, url: str) -> tuple[str, str] | None:
+    async def _get_page(self, url: str) -> _Page | None:
+        """The cached or downloaded page, or None when there is no official text to use."""
         if not _is_allowed(url):
             return None
-        cached = self._cache.get(url)
         now = time.monotonic()
-        if cached and now - cached[0] < self._settings.retrieval_cache_ttl_seconds:
-            return cached[1], cached[2]
+        cached = self._cache.get(url)
+        if cached and now - cached.cached_at < self._settings.retrieval_cache_ttl_seconds:
+            return cached
+
+        text = await self._download_text(url)
+        if not text:
+            return None
+        page = _Page(text, retrieved_at=datetime.now(UTC).strftime("%Y-%m-%d"), cached_at=now)
+        self._cache[url] = page
+        return page
+
+    async def _download_text(self, url: str) -> str | None:
         try:
             if self._http is not None:
-                resp = await self._http.get(url)
+                response = await self._http.get(url)
             else:
                 async with httpx.AsyncClient(
                     timeout=self._settings.retrieval_timeout_seconds, follow_redirects=True
                 ) as http:
-                    resp = await http.get(url)
-            resp.raise_for_status()
-            if not _is_allowed(str(resp.url)):
-                return None
-            text = _html_to_text(resp.text)[:MAX_CHARS_PER_SOURCE]
+                    response = await http.get(url)
+            response.raise_for_status()
         except httpx.HTTPError:
             logger.warning("retrieval failed for %s", url)
             return None
-        if not text:
+        if not _is_allowed(str(response.url)):  # redirected to another site
             return None
-        retrieved_at = datetime.now(UTC).strftime("%Y-%m-%d")
-        self._cache[url] = (now, text, retrieved_at)
-        return text, retrieved_at
+        return _html_to_text(response.text)[:MAX_CHARS_PER_SOURCE]
