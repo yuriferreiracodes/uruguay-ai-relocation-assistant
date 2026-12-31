@@ -116,6 +116,8 @@ def openai_mock(calls: list[httpx.Request], status: int = 200) -> httpx.MockTran
                 {"start_time": ts(date(2026, 11, 6)), "results": [{"amount": {"value": 0.5}}]},
                 {"start_time": ts(date(2026, 10, 20)), "results": [{"amount": {"value": 0.25}}]},
             ]
+        start, end = (int(request.url.params[name]) for name in ("start_time", "end_time"))
+        data = [bucket for bucket in data if start <= bucket["start_time"] < end]
         return httpx.Response(200, json={"data": data, "has_more": False, "next_page": None})
 
     return httpx.MockTransport(handler)

@@ -4,7 +4,7 @@ import BrandMark from "../components/BrandMark";
 import ColumnChart from "../components/ColumnChart";
 import { RefreshIcon, SignOutIcon } from "../components/Icons";
 import UsageKpis from "../components/UsageKpis";
-import { formatCompact, formatDay, formatUsd } from "../format";
+import { formatCompact, formatDay, formatTime, formatUsd } from "../format";
 
 const LOGIN_URL = "/admin";
 const DEFAULT_PERIOD: Period = 30;
@@ -25,11 +25,11 @@ export default function CostsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadReport = useCallback(async () => {
+  const loadReport = useCallback(async (refresh = false) => {
     setLoading(true);
     setErrorMessage(null);
     try {
-      setReport(await fetchCosts(period));
+      setReport(await fetchCosts(period, refresh));
     } catch (error) {
       if (isAdminError(error, 401)) {
         // Not signed in, or the session expired.
@@ -72,6 +72,7 @@ export default function CostsPage() {
           {report && (
             <p className="muted">
               {report.provider} · <code>{report.model}</code> · UTC
+              {report.updated_at && <> · updated {formatTime(report.updated_at)}</>}
             </p>
           )}
         </div>
@@ -88,7 +89,7 @@ export default function CostsPage() {
               </button>
             ))}
           </div>
-          <button className="btn" onClick={() => void loadReport()} disabled={loading}>
+          <button className="btn" onClick={() => void loadReport(true)} disabled={loading}>
             <RefreshIcon />
             {loading ? "Loading…" : "Refresh"}
           </button>
@@ -102,6 +103,11 @@ export default function CostsPage() {
       {errorMessage && (
         <p className="error" role="alert">
           {errorMessage}
+        </p>
+      )}
+      {report?.stale && (
+        <p className="error" role="status">
+          OpenAI is not answering right now. These are the last known numbers.
         </p>
       )}
       {!report && loading && <p className="muted">Loading usage…</p>}
