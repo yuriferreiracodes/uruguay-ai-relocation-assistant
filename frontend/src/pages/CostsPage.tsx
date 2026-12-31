@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminError, type CostsReport, fetchCosts, logout, type Period, PERIODS } from "../api/admin";
+import BrandMark from "../components/BrandMark";
 import ColumnChart from "../components/ColumnChart";
 import { RefreshIcon, SignOutIcon } from "../components/Icons";
 import UsageKpis from "../components/UsageKpis";
@@ -63,8 +64,9 @@ export default function CostsPage() {
   }
 
   return (
-    <main className="card costs-page">
-      <header className="chat-header">
+    <main className="costs-page">
+      <header className="costs-header">
+        <BrandMark />
         <div>
           <h1>Usage &amp; Costs</h1>
           {report && (
@@ -73,7 +75,7 @@ export default function CostsPage() {
             </p>
           )}
         </div>
-        <div className="header-actions">
+        <div className="costs-actions">
           <div className="segmented" role="group" aria-label="Period">
             {PERIODS.map((days) => (
               <button
@@ -86,11 +88,11 @@ export default function CostsPage() {
               </button>
             ))}
           </div>
-          <button className="btn small with-icon" onClick={() => void loadReport()} disabled={loading}>
+          <button className="btn" onClick={() => void loadReport()} disabled={loading}>
             <RefreshIcon />
             {loading ? "Loading…" : "Refresh"}
           </button>
-          <button className="btn small with-icon" onClick={() => void signOut()}>
+          <button className="btn" onClick={() => void signOut()}>
             <SignOutIcon />
             Sign out
           </button>
@@ -111,7 +113,7 @@ export default function CostsPage() {
           <a className="table-link" href="/costs-control/daily">
             Daily table →
           </a>
-          <p className="disclaimer-note muted">
+          <p className="muted">
             Provider data can lag a few minutes. Costs are what OpenAI bills; the budget is a local
             reference, it does not block requests.
           </p>
@@ -138,10 +140,11 @@ function ProviderSetup() {
   );
 }
 
-// Validated pair (CVD-safe, >= 3:1 on white): input = blue, output = lighter steel blue.
-const INPUT_COLOR = "#2f5fd0";
-const OUTPUT_COLOR = "#7290d4";
-const COST_COLOR = "#2f5fd0";
+// The brand's blues, dark and light (both >= 3:1 on white). They differ in lightness, so color
+// blind people can tell them apart too.
+const INPUT_COLOR = "#1d4e89";
+const OUTPUT_COLOR = "#4a93d4";
+const COST_COLOR = INPUT_COLOR;
 
 function DailyCharts({ report }: { report: CostsReport }) {
   const { days, period_days } = report;

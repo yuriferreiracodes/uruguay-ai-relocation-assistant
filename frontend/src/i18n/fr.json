@@ -4,12 +4,17 @@
   "chooseLanguage": "Choisissez votre langue",
   "greeting": "Bonjour ! Que souhaitez-vous savoir sur l'Uruguay ?",
   "suggested": "Questions suggérées",
-  "chips": [
-    { "label": "Résidence", "question": "Comment puis-je m'installer en Uruguay ?" },
+  "topics": [
+    { "label": "Résidence", "question": "Comment obtenir la résidence en Uruguay ?" },
     { "label": "Citoyenneté", "question": "Puis-je obtenir la nationalité ?" },
-    { "label": "Meilleures villes", "question": "Quelles sont les meilleures villes où vivre ?" },
-    { "label": "Coût de la vie", "question": "Combien coûte la vie là-bas ?" }
+    { "label": "Logement", "question": "Quel est le loyer moyen d'un logement ?" },
+    { "label": "Coût de la vie", "question": "Quel est le coût de la vie là-bas ?" },
+    { "label": "Emploi", "question": "Comment trouver un travail en Uruguay ?" },
+    { "label": "Santé", "question": "Comment fonctionne le système de santé ?" },
+    { "label": "Éducation", "question": "Comment sont les écoles pour les enfants ?" },
+    { "label": "Meilleures villes", "question": "Quelles sont les meilleures villes où vivre ?" }
   ],
+  "you": "Vous",
   "placeholder": "Saisissez votre question...",
   "send": "Envoyer",
   "thinking": "Réflexion",

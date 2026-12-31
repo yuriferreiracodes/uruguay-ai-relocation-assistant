@@ -1,9 +1,12 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Message, sendChat } from "../api/chat";
-import Flag from "../components/Flag";
-import { InfoIcon, SendIcon } from "../components/Icons";
-import MessageBubble from "../components/MessageBubble";
+import Answer, { preloadMarkdown } from "../components/Answer";
+import BrandMark from "../components/BrandMark";
+import Composer from "../components/Composer";
+import { AlertIcon, InfoIcon, NewConversationIcon } from "../components/Icons";
+import TopicList from "../components/TopicList";
 import { getTranslations, type LanguageCode } from "../i18n";
+import { scrollBehavior } from "../motion";
 
 interface Props {
   language: LanguageCode;
@@ -19,24 +22,27 @@ interface PendingQuestion {
 export default function ChatPage({ language, onNewConversation }: Props) {
   const text = getTranslations(language);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [failedQuestion, setFailedQuestion] = useState<PendingQuestion | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const lastQuestionRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const lastQuestionIndex = messages.map(({ role }) => role).lastIndexOf("user");
 
   useEffect(() => {
-    const bottom = bottomRef.current;
-    const lastMessage = messages[messages.length - 1];
-    const answerArrived = lastMessage?.role === "assistant" && !loading && !failedQuestion;
+    preloadMarkdown();
+    focusOnDesktop(inputRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const answerArrived = messages[messages.length - 1].role === "assistant";
     if (answerArrived) {
       // Show the question and the start of the answer instead of the answer's end, so the
       // user doesn't have to scroll up to start reading.
-      // The answer bubble is right before the bottom marker, and the question right before it.
-      const answerBubble = bottom?.previousElementSibling;
-      const questionBubble = answerBubble?.previousElementSibling;
-      questionBubble?.scrollIntoView({ behavior: "smooth", block: "start" });
+      lastQuestionRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     } else {
-      bottom?.scrollIntoView({ behavior: "smooth" });
+      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "end" });
     }
   }, [messages, loading, failedQuestion]);
 
@@ -53,102 +59,79 @@ export default function ChatPage({ language, onNewConversation }: Props) {
     }
   }
 
-  function askQuestion(rawQuestion: string) {
-    const question = rawQuestion.trim();
-    if (!question || loading) return;
-    setInput("");
+  function askQuestion(question: string) {
+    if (loading) return;
     setMessages([...messages, { role: "user", content: question }]);
     void requestAnswer({ question, history: messages });
-  }
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    askQuestion(input);
+    focusOnDesktop(inputRef.current);
   }
 
   return (
-    <main className="card chat-page">
+    <div className="chat">
       <header className="chat-header">
-        <div>
-          <h1>
-            {text.title} <Flag country="uy" className="flag title-flag" />
+        <div className="column">
+          <h1 className="brand">
+            <BrandMark />
+            {text.title}
           </h1>
-          <p className="muted">{text.tagline}</p>
-        </div>
-        <div className="header-actions">
-          <button className="btn small" onClick={onNewConversation} disabled={loading}>
-            {text.newConversation}
+          <button className="btn new-conversation" onClick={onNewConversation} disabled={loading}>
+            <NewConversationIcon />
+            <span>{text.newConversation}</span>
           </button>
         </div>
       </header>
 
-      {messages.length === 0 && (
-        <section className="chips-section">
-          <p className="muted">{text.suggested}</p>
-          <div className="chips">
-            {text.chips.map(({ label, question }) => (
-              <button key={label} className="btn chip" onClick={() => askQuestion(question)}>
-                {label}
+      <main className="chat-scroll">
+        <div className="column conversation" aria-live="polite">
+          {messages.length === 0 && <TopicList text={text} onAsk={askQuestion} />}
+          {messages.map(({ role, content, sources }, index) =>
+            role === "user" ? (
+              <div key={index} className="question" ref={index === lastQuestionIndex ? lastQuestionRef : null}>
+                <span className="visually-hidden">{text.you}: </span>
+                {content}
+              </div>
+            ) : (
+              <Answer key={index} content={content} sources={sources ?? NO_SOURCES} text={text} />
+            ),
+          )}
+          {loading && (
+            <p className="thinking">
+              <span className="sunrise" aria-hidden="true" />
+              {text.thinking}
+            </p>
+          )}
+          {failedQuestion && (
+            <div className="error" role="alert">
+              <AlertIcon />
+              {text.error}
+              <button className="btn" onClick={() => void requestAnswer(failedQuestion)}>
+                {text.retry}
               </button>
-            ))}
-          </div>
-        </section>
-      )}
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+      </main>
 
-      <section className="messages" aria-live="polite">
-        {messages.length === 0 && (
-          <div className="bubble assistant">
-            <p>{text.greeting}</p>
-          </div>
-        )}
-        {messages.map((message, index) => (
-          <MessageBubble key={index} message={message} text={text} />
-        ))}
-        {loading && (
-          <div className="bubble assistant loading">
-            {text.thinking}
-            <span className="dots" aria-hidden="true">
-              <span />
-              <span />
-              <span />
+      <footer className="chat-footer">
+        <div className="column">
+          <Composer text={text} busy={loading} inputRef={inputRef} onAsk={askQuestion} />
+          <p className="disclaimer" role="note">
+            <InfoIcon />
+            <span>
+              <strong>{text.disclaimerLead}</strong> {text.disclaimer}
             </span>
-          </div>
-        )}
-        {failedQuestion && (
-          <div className="error" role="alert">
-            {text.error}{" "}
-            <button className="btn small" onClick={() => void requestAnswer(failedQuestion)}>
-              {text.retry}
-            </button>
-          </div>
-        )}
-        <div ref={bottomRef} />
-      </section>
-
-      <form className="composer" onSubmit={handleSubmit}>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={text.placeholder}
-          maxLength={2000}
-          aria-label={text.placeholder}
-        />
-        <button
-          className="send-btn"
-          type="submit"
-          disabled={loading || !input.trim()}
-          aria-label={text.send}
-          title={text.send}
-        >
-          <SendIcon />
-        </button>
-      </form>
-      <p className="disclaimer" role="note">
-        <InfoIcon className="disclaimer-icon" />
-        <span>
-          <strong>{text.disclaimerLead}</strong> {text.disclaimer}
-        </span>
-      </p>
-    </main>
+          </p>
+        </div>
+      </footer>
+    </div>
   );
+}
+
+// One shared array, so that memo sees the same prop on every render.
+const NO_SOURCES: never[] = [];
+
+// On a phone, focusing the field would open the keyboard over the conversation.
+function focusOnDesktop(field: HTMLTextAreaElement | null) {
+  if (window.matchMedia("(pointer: fine)").matches) field?.focus();
 }

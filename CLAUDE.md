@@ -9,8 +9,9 @@ Keep the code simple, clean, and easy to maintain. Avoid duplicate code and unne
 
 ## Design
 
-The design is simple, clean and professional, like Apple, Stripe and Linear. The chat uses Uruguay blue (`#0038A8`), white cards, soft shadows and the system font (SF Pro, or Inter); the admin pages are flat: light background, thin borders, small corners and no motion.
-All styles live in `frontend/src/styles.css` and icons are small inline SVGs, with no CSS or icon library. Do not add new gradients, glass effects or animations without a clear reason.
+The design is minimalist and calm, with a Uruguayan identity: navy (`#0B1F3A`) on warm ivory (`#F8F9F6`), white cards with thin borders, sky blue as the second color and gold only as a rare accent. The font is Inter. The admin pages use the same look, with no shadows and no motion in the costs panel.
+All styles live in `frontend/src/styles.css`. Colors, spaces, sizes and shadows are the tokens at its top: use them, do not write new values. Text must pass WCAG AA (4.5:1) and touch targets are at least 44px.
+Icons are Lucide paths copied as inline SVGs in `frontend/src/components/Icons.tsx`, with no CSS or icon library. Do not add new gradients, glass effects or animations without a clear reason.
 
 ## Languages
 

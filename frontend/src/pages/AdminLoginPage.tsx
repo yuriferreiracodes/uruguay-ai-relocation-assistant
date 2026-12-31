@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { AdminError, fetchSession, login } from "../api/admin";
-import Flag from "../components/Flag";
-import { EyeIcon } from "../components/Icons";
+import BrandMark from "../components/BrandMark";
+import { HideIcon, ShowIcon } from "../components/Icons";
 
 const COSTS_PANEL_URL = "/costs-control";
 
@@ -46,8 +46,8 @@ export default function AdminLoginPage() {
   return (
     <main className="admin-login">
       <div className="admin-login-card">
-        <p className="admin-login-brand">
-          <Flag country="uy" className="admin-login-logo" />
+        <p className="brand">
+          <BrandMark />
           Uruguay Guide
         </p>
         <h1>Admin Portal</h1>
@@ -85,19 +85,19 @@ export default function AdminLoginPage() {
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
               >
-                <EyeIcon crossed={showPassword} />
+                {showPassword ? <HideIcon /> : <ShowIcon />}
               </button>
             </div>
           </div>
 
           {errorMessage && (
-            <p className="admin-login-error" role="alert">
+            <p className="error" role="alert">
               {errorMessage}
             </p>
           )}
 
           {/* Enabled while empty: the inputs are required, so the browser says what is missing. */}
-          <button className="admin-login-submit" type="submit" disabled={submitting}>
+          <button className="btn btn-primary" type="submit" disabled={submitting}>
             {submitting ? "Signing in…" : "Sign in"}
           </button>
         </form>

@@ -4,12 +4,17 @@
   "chooseLanguage": "Elige tu idioma",
   "greeting": "¡Hola! ¿Qué te gustaría saber sobre Uruguay?",
   "suggested": "Preguntas sugeridas",
-  "chips": [
+  "topics": [
     { "label": "Residencia", "question": "¿Cómo puedo mudarme a Uruguay?" },
     { "label": "Ciudadanía", "question": "¿Puedo obtener la nacionalidad?" },
-    { "label": "Mejores ciudades", "question": "¿Cuáles son las mejores ciudades para vivir?" },
-    { "label": "Costo de vida", "question": "¿Cuánto cuesta vivir allí?" }
+    { "label": "Vivienda", "question": "¿Cómo funciona el alquiler de una vivienda?" },
+    { "label": "Costo de vida", "question": "¿Cuánto cuesta vivir allí?" },
+    { "label": "Trabajo", "question": "¿Cómo puedo encontrar empleo en Uruguay?" },
+    { "label": "Salud", "question": "¿Cómo funciona el sistema de salud?" },
+    { "label": "Educación", "question": "¿Cómo son las escuelas para niños?" },
+    { "label": "Mejores ciudades", "question": "¿Cuáles son las mejores ciudades para vivir?" }
   ],
+  "you": "Tú",
   "placeholder": "Escribe tu pregunta...",
   "send": "Enviar",
   "thinking": "Pensando",

@@ -7,6 +7,7 @@ User → FastAPI → keyword scope check → optional official-source retrieval 
 ```
 
 - **No LLM for UI or language selection**: static strings live in `frontend/src/i18n/*.json`; the chosen language and the conversation live only in memory, so every visit (or reload) starts at the language picker with a fresh conversation. The language is sent with each chat request, where it goes into the (short) system prompt. **New conversation** also returns to the language picker, so the language can only change between conversations. The languages are listed once on each side, `LanguageCode` in `backend/app/schemas/chat.py` and `LANGUAGES` in `frontend/src/i18n/index.ts`; `backend/tests/unit/test_languages.py` fails if they differ, or if a translation map or file misses one.
+- **Answers** are Markdown (headings, lists, tables, links), rendered by `react-markdown` in its own file, downloaded after the language is chosen. Raw HTML shows as plain text, images are left out, and only http(s) links are clickable. The official sources sit next to the answer.
 - **Scope check** (`backend/app/services/scope.py`): multilingual keyword categories. Only clear abuse (malware, prompt injection phrases) gets a local reply, with no LLM call. Everything else goes to the LLM, and the system prompt declines other off-topic questions.
 - **Official sources** (`backend/app/knowledge/`): every in-scope answer returns `sources`. For legal categories (nationality, citizenship, residency, immigration, documents, taxes) the backend fetches a curated allowlist of `gub.uy` / `impo.com.uy` / `corteelectoral.gub.uy` pages (cached 6 h, truncated), passes them to the LLM as context and returns them with `retrieved_at`. Other categories return the matching official links only, with no fetch and no `retrieved_at` — those answers are not grounded in retrieved text. Users can never supply URLs, so there is no SSRF surface. If retrieval fails, links are still returned and the prompt tells the model to say the info must be verified.
 - **Current date**: the system prompt states today's date, so the model does not present older rules, prices or fees as current and says which year a figure refers to.
@@ -83,6 +84,11 @@ Run migrations and create admins in the same image, against your `DATABASE_URL` 
 Multi-stage build: Node builds the React app, then Python serves `/api/*` and the static files from one container (no CORS). It honors `$PORT`.
 
 **Render**: create a Web Service from this repo (Docker runtime, free plan; `render.yaml` is provided), set `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, and `TRUST_PROXY_HEADERS=true` so rate limiting sees the real client IP. Render has no managed MySQL, so for the users table point `DATABASE_URL` at an external one. Railway works the same way. Free instances cold-start.
+
+## Credits
+
+- Photo of the first page (`frontend/src/assets/rambla-*.jpg`): [Montevideo, Uruguay. River Plate.](https://commons.wikimedia.org/wiki/File:Montevideo,_Uruguay._River_Plate._(12454985913).jpg) by Lynda, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), cropped and resized. The license requires the credit shown on the photo.
+- Icons: [Lucide](https://lucide.dev), ISC license.
 
 ## Notes / limits
 
