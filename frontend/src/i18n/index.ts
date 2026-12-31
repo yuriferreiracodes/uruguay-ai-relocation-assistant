@@ -31,3 +31,15 @@ const translations: Record<LanguageCode, Translations> = {
 };
 
 export const getTranslations = (language: LanguageCode): Translations => translations[language];
+
+// The first browser language that the app has, or English.
+export function detectLanguage(): LanguageCode {
+  for (const preferred of navigator.languages) {
+    const match = LANGUAGES.find(({ code }) => baseOf(code) === baseOf(preferred));
+    if (match) return match.code;
+  }
+  return "en";
+}
+
+// "pt-BR" -> "pt"
+const baseOf = (tag: string) => tag.split("-")[0].toLowerCase();

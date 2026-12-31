@@ -20,6 +20,12 @@ interface ChatResponse {
   category: string;
 }
 
+export class ChatError extends Error {
+  constructor(public status: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
 const HISTORY_LIMIT = 6;
 
 export async function sendChat(
@@ -36,6 +42,6 @@ export async function sendChat(
       history: history.slice(-HISTORY_LIMIT).map(({ role, content }) => ({ role, content })),
     }),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) throw new ChatError(response.status);
   return (await response.json()) as ChatResponse;
 }

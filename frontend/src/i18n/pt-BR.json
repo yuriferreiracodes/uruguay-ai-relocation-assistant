@@ -4,16 +4,25 @@
   "chooseLanguage": "Escolha seu idioma",
   "greeting": "Olá! O que você gostaria de saber sobre o Uruguai?",
   "suggested": "Perguntas sugeridas",
-  "chips": [
+  "topics": [
     { "label": "Residência", "question": "Como posso me mudar para o Uruguai?" },
     { "label": "Cidadania", "question": "Posso obter a nacionalidade?" },
-    { "label": "Melhores cidades", "question": "Quais são as melhores cidades para morar?" },
-    { "label": "Custo de vida", "question": "Quanto custa viver lá?" }
+    { "label": "Moradia", "question": "Como funciona o aluguel de um imóvel?" },
+    { "label": "Custo de vida", "question": "Quanto custa viver lá?" },
+    { "label": "Trabalho", "question": "Como posso encontrar emprego no Uruguai?" },
+    { "label": "Saúde", "question": "Como funciona o sistema de saúde?" },
+    { "label": "Educação", "question": "Como são as escolas para crianças?" },
+    { "label": "Melhores cidades", "question": "Quais são as melhores cidades para morar?" }
   ],
+  "you": "Você",
   "placeholder": "Digite sua pergunta...",
   "send": "Enviar",
   "thinking": "Pensando",
+  "stillThinking": "Ainda estou trabalhando nisso. As páginas oficiais podem demorar um pouco.",
   "error": "Algo deu errado.",
+  "errorOffline": "Parece que você está sem internet. Verifique sua conexão.",
+  "errorTooMany": "Muitas perguntas seguidas. Espere um minuto e tente de novo.",
+  "errorUnavailable": "O assistente está indisponível agora. Tente de novo daqui a pouco.",
   "retry": "Tentar novamente",
   "newConversation": "Nova conversa",
   "officialSources": "Fontes oficiais",
