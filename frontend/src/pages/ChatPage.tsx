@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { type Message, sendChat } from "../api/chat";
+import { ChatError, type Message, sendChat } from "../api/chat";
 import Answer, { preloadMarkdown } from "../components/Answer";
 import BrandMark from "../components/BrandMark";
 import Composer from "../components/Composer";
 import { AlertIcon, InfoIcon, NewConversationIcon } from "../components/Icons";
+import RamblaPhoto from "../components/RamblaPhoto";
+import Thinking from "../components/Thinking";
 import TopicList from "../components/TopicList";
-import { getTranslations, type LanguageCode } from "../i18n";
+import { getTranslations, type LanguageCode, type Translations } from "../i18n";
 import { scrollBehavior } from "../motion";
 
 interface Props {
@@ -19,15 +21,26 @@ interface PendingQuestion {
   history: Message[];
 }
 
+interface Failure {
+  pending: PendingQuestion;
+  message: string;
+}
+
+const NEXT_TOPICS = 2; // suggested after an answer
+
 export default function ChatPage({ language, onNewConversation }: Props) {
   const text = getTranslations(language);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
-  const [failedQuestion, setFailedQuestion] = useState<PendingQuestion | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastQuestionRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastQuestionIndex = messages.map(({ role }) => role).lastIndexOf("user");
+  const answerArrived = messages.length > 0 && lastQuestionIndex < messages.length - 1;
+  const topicsNotAsked = text.topics.filter(
+    ({ question }) => !messages.some(({ content }) => content === question),
+  );
 
   useEffect(() => {
     preloadMarkdown();
@@ -36,7 +49,6 @@ export default function ChatPage({ language, onNewConversation }: Props) {
 
   useEffect(() => {
     if (messages.length === 0) return;
-    const answerArrived = messages[messages.length - 1].role === "assistant";
     if (answerArrived) {
       // Show the question and the start of the answer instead of the answer's end, so the
       // user doesn't have to scroll up to start reading.
@@ -44,16 +56,16 @@ export default function ChatPage({ language, onNewConversation }: Props) {
     } else {
       bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "end" });
     }
-  }, [messages, loading, failedQuestion]);
+  }, [messages.length, answerArrived, loading, failure]);
 
   async function requestAnswer(pending: PendingQuestion) {
     setLoading(true);
-    setFailedQuestion(null);
+    setFailure(null);
     try {
       const { answer, sources } = await sendChat(language, pending.question, pending.history);
       setMessages((current) => [...current, { role: "assistant", content: answer, sources }]);
-    } catch {
-      setFailedQuestion(pending);
+    } catch (error) {
+      setFailure({ pending, message: failureMessage(error, text) });
     } finally {
       setLoading(false);
     }
@@ -83,7 +95,13 @@ export default function ChatPage({ language, onNewConversation }: Props) {
 
       <main className="chat-scroll">
         <div className="column conversation" aria-live="polite">
-          {messages.length === 0 && <TopicList text={text} onAsk={askQuestion} />}
+          {messages.length === 0 && (
+            <section className="greeting">
+              <h2>{text.greeting}</h2>
+              <RamblaPhoto className="greeting-photo" sizes="18rem" />
+              <TopicList label={text.suggested} topics={text.topics} onAsk={askQuestion} />
+            </section>
+          )}
           {messages.map(({ role, content, sources }, index) =>
             role === "user" ? (
               <div key={index} className="question" ref={index === lastQuestionIndex ? lastQuestionRef : null}>
@@ -94,17 +112,22 @@ export default function ChatPage({ language, onNewConversation }: Props) {
               <Answer key={index} content={content} sources={sources ?? NO_SOURCES} text={text} />
             ),
           )}
-          {loading && (
-            <p className="thinking">
-              <span className="sunrise" aria-hidden="true" />
-              {text.thinking}
-            </p>
+          {answerArrived && topicsNotAsked.length > 0 && (
+            <section className="next-topics">
+              <p className="muted">{text.suggested}</p>
+              <TopicList
+                label={text.suggested}
+                topics={topicsNotAsked.slice(0, NEXT_TOPICS)}
+                onAsk={askQuestion}
+              />
+            </section>
           )}
-          {failedQuestion && (
+          {loading && <Thinking text={text} />}
+          {failure && (
             <div className="error" role="alert">
               <AlertIcon />
-              {text.error}
-              <button className="btn" onClick={() => void requestAnswer(failedQuestion)}>
+              <span>{failure.message}</span>
+              <button className="btn" onClick={() => void requestAnswer(failure.pending)}>
                 {text.retry}
               </button>
             </div>
@@ -130,6 +153,14 @@ export default function ChatPage({ language, onNewConversation }: Props) {
 
 // One shared array, so that memo sees the same prop on every render.
 const NO_SOURCES: never[] = [];
+
+function failureMessage(error: unknown, text: Translations): string {
+  if (!navigator.onLine) return text.errorOffline;
+  if (!(error instanceof ChatError)) return text.error;
+  if (error.status === 429) return text.errorTooMany;
+  if (error.status === 503 || error.status === 504) return text.errorUnavailable;
+  return text.error;
+}
 
 // On a phone, focusing the field would open the keyboard over the conversation.
 function focusOnDesktop(field: HTMLTextAreaElement | null) {

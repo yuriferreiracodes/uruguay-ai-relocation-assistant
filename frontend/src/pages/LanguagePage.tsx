@@ -56,7 +56,7 @@ export default function LanguagePage({ selected, onSelect }: Props) {
           </div>
         </section>
       </div>
-      <RamblaPhoto />
+      <RamblaPhoto className="welcome-photo" sizes="(min-width: 720px) 60vw, 100vw" />
     </main>
   );
 }

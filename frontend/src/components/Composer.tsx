@@ -15,12 +15,8 @@ export default function Composer({ text, busy, inputRef, onAsk }: Props) {
   const [question, setQuestion] = useState("");
   const canSend = !busy && question.trim() !== "";
 
-  // The field grows with its text, up to the max-height in CSS, and then scrolls.
   useLayoutEffect(() => {
-    const field = inputRef.current;
-    if (!field) return;
-    field.style.height = "auto";
-    field.style.height = `${field.scrollHeight}px`;
+    if (inputRef.current) fitToText(inputRef.current);
   }, [question, inputRef]);
 
   function send() {
@@ -60,4 +56,15 @@ export default function Composer({ text, busy, inputRef, onAsk }: Props) {
       </button>
     </form>
   );
+}
+
+// The field grows with its text, up to the max-height in CSS, and then scrolls. CSS cannot
+// animate from "auto", so it goes back to the height it had before moving to the new one.
+function fitToText(field: HTMLTextAreaElement) {
+  const previousHeight = field.offsetHeight;
+  field.style.height = "auto";
+  const newHeight = field.scrollHeight;
+  field.style.height = `${previousHeight}px`;
+  void field.offsetHeight; // makes the browser apply the line above before the next one
+  field.style.height = `${newHeight}px`;
 }
