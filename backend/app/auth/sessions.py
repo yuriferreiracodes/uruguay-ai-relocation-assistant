@@ -19,15 +19,15 @@ _DEV_SECRET = "development-only-session-secret"
 
 
 def configured() -> bool:
-    s = get_settings()
-    return bool(s.session_secret) or s.app_env == "development"
+    settings = get_settings()
+    return bool(settings.session_secret) or settings.app_env == "development"
 
 
 def _secret() -> bytes:
-    s = get_settings()
-    if s.session_secret:
-        return s.session_secret.encode()
-    if s.app_env == "development":
+    settings = get_settings()
+    if settings.session_secret:
+        return settings.session_secret.encode()
+    if settings.app_env == "development":
         return _DEV_SECRET.encode()
     raise RuntimeError("SESSION_SECRET is not set.")
 
@@ -38,19 +38,25 @@ def _sign(payload: str) -> str:
 
 
 def create_token(user_id: int, now: float | None = None) -> str:
-    expires = int((now if now is not None else time.time()) + TTL_SECONDS)
+    if now is None:
+        now = time.time()
+    expires = int(now + TTL_SECONDS)
     payload = f"{user_id}.{expires}"
     return f"{payload}.{_sign(payload)}"
 
 
 def read_token(token: str, now: float | None = None) -> int | None:
     """The user id, or None if the token is malformed, tampered with or expired."""
+    if now is None:
+        now = time.time()
     parts = token.split(".")
-    if len(parts) != 3 or not parts[0].isdigit() or not parts[1].isdigit():
+    if len(parts) != 3:
         return None
     user_id, expires, signature = parts
+    if not user_id.isdigit() or not expires.isdigit():
+        return None
     if not hmac.compare_digest(signature, _sign(f"{user_id}.{expires}")):
         return None
-    if int(expires) < (now if now is not None else time.time()):
+    if int(expires) < now:
         return None
     return int(user_id)

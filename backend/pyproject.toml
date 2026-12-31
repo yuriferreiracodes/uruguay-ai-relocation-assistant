@@ -41,9 +41,6 @@ target-version = "py312"
 select = ["E", "F", "I", "UP", "B", "SIM"]
 per-file-ignores = { "app/services/scope.py" = ["E501"] }
 
-[tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastapi.Depends"]
-
 [tool.pyright]
 include = ["app", "tests", "evals"]
 pythonVersion = "3.12"

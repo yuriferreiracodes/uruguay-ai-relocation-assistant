@@ -17,9 +17,6 @@ class RateLimiter:
         hits = self._hits[key]
         while hits and now - hits[0] >= window:
             hits.popleft()
-        if not hits:
-            self._hits.pop(key, None)
-            hits = self._hits[key]
         if len(hits) >= limit:
             return False
         hits.append(now)
@@ -38,8 +35,8 @@ def client_ip(request: Request) -> str:
 
 
 async def enforce_rate_limit(request: Request) -> None:
-    s = get_settings()
+    settings = get_settings()
     # One budget per route, so loading the admin panel never uses up the chat's requests.
     key = f"{request.url.path} {client_ip(request)}"
-    if not limiter.check(key, s.rate_limit_requests, s.rate_limit_window_seconds):
+    if not limiter.check(key, settings.rate_limit_requests, settings.rate_limit_window_seconds):
         raise HTTPException(status_code=429, detail="Too many requests. Please try again soon.")

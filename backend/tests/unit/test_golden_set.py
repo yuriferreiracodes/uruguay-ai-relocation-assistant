@@ -37,14 +37,9 @@ SCOPE_MISSES = {
 
 
 def _category_params() -> list[object]:
+    known_gap = pytest.mark.xfail(strict=True, reason="scope keyword gap")
     return [
-        pytest.param(
-            case,
-            id=case.id,
-            marks=[pytest.mark.xfail(strict=True, reason="scope keyword gap")]
-            if case.id in SCOPE_MISSES
-            else [],
-        )
+        pytest.param(case, id=case.id, marks=[known_gap] if case.id in SCOPE_MISSES else [])
         for case in CASES
         if case.expected_category is not None
     ]

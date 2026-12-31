@@ -1,5 +1,6 @@
 import logging
 from functools import lru_cache
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -21,9 +22,9 @@ def get_chat_service() -> ChatService:
     return ChatService(settings, OpenAICompatibleClient(settings), Retriever(settings))
 
 
-@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(enforce_rate_limit)])
+@router.post("/chat", dependencies=[Depends(enforce_rate_limit)])
 async def chat(
-    request: ChatRequest, service: ChatService = Depends(get_chat_service)
+    request: ChatRequest, service: Annotated[ChatService, Depends(get_chat_service)]
 ) -> ChatResponse:
     try:
         return await service.handle(request)
