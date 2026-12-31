@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import httpx
 
 from app.config import Settings
+from app.http import new_http_client
 from app.knowledge.sources import ALLOWED_DOMAINS, OFFICIAL_CATEGORIES, sources_for
 from app.schemas.chat import Source
 
@@ -17,6 +18,10 @@ logger = logging.getLogger(__name__)
 
 # Every page in sources.py fits today. This only guards the prompt against a page that grows.
 MAX_CHARS_PER_SOURCE = 20000
+
+# An expired page is still used while a new copy is downloaded, up to this age.
+MAX_PAGE_AGE_SECONDS = 7 * 24 * 60 * 60
+WARM_UP_DOWNLOADS = 4  # at the same time, to be gentle with the official sites
 
 
 @dataclass
@@ -78,8 +83,26 @@ class Retriever:
 
     def __init__(self, settings: Settings, http: httpx.AsyncClient | None = None) -> None:
         self._settings = settings
-        self._http = http
+        self._http = http or new_http_client(timeout=settings.retrieval_timeout_seconds)
         self._cache: dict[str, _Page] = {}
+        self._downloads: dict[str, asyncio.Task[_Page | None]] = {}  # in progress, by URL
+
+    async def aclose(self) -> None:
+        for download in self._downloads.values():
+            download.cancel()
+        await self._http.aclose()
+
+    async def warm_up(self) -> None:
+        """Download every official page, so the first question about a subject does not wait."""
+        slots = asyncio.Semaphore(WARM_UP_DOWNLOADS)
+
+        async def load(url: str) -> None:
+            async with slots:
+                await self._get_page(url)
+
+        urls = {s.url for category in OFFICIAL_CATEGORIES for s in sources_for(category)}
+        await asyncio.gather(*(load(url) for url in urls))
+        logger.info("official pages ready: %d of %d", len(self._cache), len(urls))
 
     async def retrieve(self, category: str) -> RetrievedContext:
         selected = sources_for(category)
@@ -111,27 +134,35 @@ class Retriever:
         """The cached or downloaded page, or None when there is no official text to use."""
         if not _is_allowed(url):
             return None
-        now = time.monotonic()
-        cached = self._cache.get(url)
-        if cached and now - cached.cached_at < self._settings.retrieval_cache_ttl_seconds:
-            return cached
+        page = self._cache.get(url)
+        age = time.monotonic() - page.cached_at if page else 0
+        if page and age < self._settings.retrieval_cache_ttl_seconds:
+            return page
+        download = self._start_download(url)
+        if page and age < MAX_PAGE_AGE_SECONDS:
+            return page  # retrieved_at tells its real date; the next question gets the new copy
+        # shield: another question may be waiting for the same download.
+        return await asyncio.shield(download)
 
+    def _start_download(self, url: str) -> asyncio.Task[_Page | None]:
+        """Download the page into the cache, or join the download already in progress."""
+        if url not in self._downloads:
+            self._downloads[url] = asyncio.create_task(self._download(url))
+            self._downloads[url].add_done_callback(lambda _: self._downloads.pop(url))
+        return self._downloads[url]
+
+    async def _download(self, url: str) -> _Page | None:
         text = await self._download_text(url)
         if not text:
             return None
-        page = _Page(text, retrieved_at=datetime.now(UTC).strftime("%Y-%m-%d"), cached_at=now)
+        today = datetime.now(UTC).strftime("%Y-%m-%d")
+        page = _Page(text, retrieved_at=today, cached_at=time.monotonic())
         self._cache[url] = page
         return page
 
     async def _download_text(self, url: str) -> str | None:
         try:
-            if self._http is not None:
-                response = await self._http.get(url)
-            else:
-                async with httpx.AsyncClient(
-                    timeout=self._settings.retrieval_timeout_seconds, follow_redirects=True
-                ) as http:
-                    response = await http.get(url)
+            response = await self._http.get(url)
             response.raise_for_status()
         except httpx.HTTPError:
             logger.warning("retrieval failed for %s", url)

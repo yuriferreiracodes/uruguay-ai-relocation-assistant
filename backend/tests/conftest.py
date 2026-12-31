@@ -1,3 +1,5 @@
+import asyncio
+import json
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, time
 from typing import Any
@@ -9,7 +11,6 @@ from app.api.chat import get_chat_service
 from app.api.rate_limit import limiter
 from app.config import get_settings
 from app.knowledge.retriever import RetrievedContext
-from app.llm.base import LLMResponse
 from app.main import create_app
 from app.schemas.chat import ChatMessage, LanguageCode
 from app.services.chat_service import ChatService
@@ -21,24 +22,42 @@ def chat_body(
     return {"language": "en", "message": message, **extra}
 
 
+def answer_events(response: httpx.Response) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in response.text.splitlines()]
+
+
 class FakeLLM:
     def __init__(self) -> None:
         self.calls: list[dict[str, object]] = []
-        self.error: Exception | None = None
+        self.pieces = ["fake ", "answer"]
+        self.error: Exception | None = None  # raised before the text
+        self.error_after_text: Exception | None = None
+        self.can_finish = asyncio.Event()  # clear it to stop the LLM after its first piece
+        self.can_finish.set()
+        self.closed = False
 
-    async def answer(
+    async def stream(
         self,
         message: str,
         language: LanguageCode,
         history: list[ChatMessage],
         context: str | None = None,
-    ) -> LLMResponse:
+    ) -> AsyncIterator[str]:
         self.calls.append(
             {"message": message, "language": language, "history": history, "context": context}
         )
         if self.error:
             raise self.error
-        return LLMResponse(text="fake answer")
+        try:
+            for piece in self.pieces:
+                yield piece
+                await self.can_finish.wait()
+            if self.error_after_text:
+                raise self.error_after_text
+        finally:
+            self.closed = True
+
+    async def aclose(self) -> None: ...
 
 
 class FakeRetriever:

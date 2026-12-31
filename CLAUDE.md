@@ -27,7 +27,7 @@ Run all the checks. They must pass.
 
 ```bash
 cd backend && uv run ruff check . && uv run pyright && uv run pytest
-cd frontend && npm run typecheck && npm run build
+cd frontend && npm test && npm run typecheck && npm run build
 ```
 
 ## Pull requests

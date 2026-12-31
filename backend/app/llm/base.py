@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from collections.abc import AsyncIterator
 from typing import Protocol
 
 from app.schemas.chat import ChatMessage, LanguageCode
@@ -12,16 +12,15 @@ class LLMTimeoutError(LLMError):
     """Provider did not answer in time."""
 
 
-@dataclass(frozen=True)
-class LLMResponse:
-    text: str
-
-
 class LLMClient(Protocol):
-    async def answer(
+    def stream(
         self,
         message: str,
         language: LanguageCode,
         history: list[ChatMessage],
         context: str | None = None,
-    ) -> LLMResponse: ...
+    ) -> AsyncIterator[str]:
+        """The answer, in pieces, as the LLM writes it. Raises LLMError, even after some text."""
+        ...
+
+    async def aclose(self) -> None: ...

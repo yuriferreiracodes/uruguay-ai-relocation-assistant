@@ -1,6 +1,8 @@
 """Fixtures for the evals. Unlike tests/, these call the real LLM and fetch the real pages."""
 
+import asyncio
 import os
+from collections.abc import Iterator
 
 # A fallback for plain pytest: `deepeval test run` sends usage data before this file
 # loads, so its commands (README, docker-compose.yml, CI) set the variable themselves.
@@ -30,6 +32,13 @@ def settings() -> Settings:
 @pytest.fixture(scope="session")
 def chat(settings: Settings) -> Chat:
     return Chat(settings)
+
+
+@pytest.fixture(scope="session")
+def runner() -> Iterator[asyncio.Runner]:
+    """One event loop for every case: the chat keeps its HTTP connections open between them."""
+    with asyncio.Runner() as runner:
+        yield runner
 
 
 @pytest.fixture(scope="session")

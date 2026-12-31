@@ -1,3 +1,4 @@
+import asyncio
 from typing import get_args
 
 import httpx
@@ -108,6 +109,73 @@ async def test_cached_page_gives_the_same_context() -> None:
     first = await r.retrieve("documents")
     assert first.text
     assert await r.retrieve("documents") == first
+
+
+async def test_expired_page_is_used_while_the_new_one_downloads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    site_answers = asyncio.Event()
+    site_answers.set()
+    text = "old"
+
+    async def handler(req: httpx.Request) -> httpx.Response:
+        await site_answers.wait()
+        return httpx.Response(200, text=f"<p>{text}</p>")
+
+    monkeypatch.setenv("RETRIEVAL_CACHE_TTL_SECONDS", "0")  # every page is already expired
+    get_settings.cache_clear()
+    r = make(httpx.MockTransport(handler))
+    await r.retrieve("documents")
+
+    site_answers.clear()
+    text = "new"
+    async with asyncio.timeout(2):  # it does not wait for the site
+        ctx = await r.retrieve("documents")
+    assert ctx.text and "old" in ctx.text
+
+    site_answers.set()
+    await asyncio.gather(*r._downloads.values())  # pyright: ignore[reportPrivateUsage]
+    ctx = await r.retrieve("documents")
+    assert ctx.text and "new" in ctx.text and "old" not in ctx.text
+
+
+async def test_very_old_page_is_not_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    status = 200
+    monkeypatch.setenv("RETRIEVAL_CACHE_TTL_SECONDS", "0")
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.knowledge.retriever.MAX_PAGE_AGE_SECONDS", 0)
+    r = make(httpx.MockTransport(lambda req: httpx.Response(status, text="<p>old</p>")))
+    assert (await r.retrieve("documents")).text
+    status = 500
+    assert (await r.retrieve("documents")).text is None
+
+
+async def test_simultaneous_questions_share_the_downloads() -> None:
+    urls: list[str] = []
+
+    async def handler(req: httpx.Request) -> httpx.Response:
+        urls.append(str(req.url))
+        await asyncio.sleep(0)
+        return httpx.Response(200, text="<p>hello</p>")
+
+    r = make(httpx.MockTransport(handler))
+    await asyncio.gather(*(r.retrieve("documents") for _ in range(5)))
+    assert len(urls) == len(set(urls))
+
+
+async def test_no_question_waits_after_the_warm_up() -> None:
+    urls: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        urls.append(str(req.url))
+        return httpx.Response(200, text="<p>hello</p>")
+
+    r = make(httpx.MockTransport(handler))
+    await r.warm_up()
+    urls.clear()
+    for category in OFFICIAL_CATEGORIES:
+        assert (await r.retrieve(category)).text
+    assert urls == []
 
 
 async def test_redirect_to_another_domain_is_ignored() -> None:

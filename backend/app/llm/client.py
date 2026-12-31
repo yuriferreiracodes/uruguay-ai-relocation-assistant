@@ -1,7 +1,11 @@
+import json
+from collections.abc import AsyncIterator
+
 import httpx
 
 from app.config import Settings
-from app.llm.base import LLMError, LLMResponse, LLMTimeoutError
+from app.http import new_http_client
+from app.llm.base import LLMError, LLMTimeoutError
 from app.llm.prompts import build_system_prompt
 from app.schemas.chat import ChatMessage, LanguageCode
 
@@ -11,15 +15,18 @@ class OpenAICompatibleClient:
 
     def __init__(self, settings: Settings, http: httpx.AsyncClient | None = None) -> None:
         self._settings = settings
-        self._http = http
+        self._http = http or new_http_client(timeout=settings.llm_timeout_seconds)
 
-    async def answer(
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+    async def stream(
         self,
         message: str,
         language: LanguageCode,
         history: list[ChatMessage],
         context: str | None = None,
-    ) -> LLMResponse:
+    ) -> AsyncIterator[str]:
         settings = self._settings
         if not settings.llm_api_key:
             raise LLMError("LLM_API_KEY is not configured")
@@ -34,23 +41,31 @@ class OpenAICompatibleClient:
             "messages": messages,
             "max_tokens": settings.max_output_tokens,
             "temperature": 0,  # legal requirements: the same question gets the same answer
+            "stream": True,
         }
         url = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
         headers = {"Authorization": f"Bearer {settings.llm_api_key}"}
 
+        has_text = False
         try:
-            if self._http is not None:
-                response = await self._http.post(url, json=payload, headers=headers)
-            else:
-                async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as http:
-                    response = await http.post(url, json=payload, headers=headers)
-            response.raise_for_status()
-            text = response.json()["choices"][0]["message"]["content"]
+            async with self._http.stream("POST", url, json=payload, headers=headers) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if text := _text_of(line):
+                        has_text = has_text or not text.isspace()
+                        yield text
         except httpx.TimeoutException as exc:
             raise LLMTimeoutError("LLM request timed out") from exc
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
             raise LLMError("LLM request failed") from exc
-
-        if not isinstance(text, str) or not text.strip():
+        if not has_text:
             raise LLMError("LLM returned an empty answer")
-        return LLMResponse(text=text.strip())
+
+
+def _text_of(line: str) -> str | None:
+    """The piece of the answer in one line of the stream: `data: {"choices": [...]}`."""
+    data = line.removeprefix("data:").strip()
+    if not line.startswith("data:") or data == "[DONE]":
+        return None
+    choices = json.loads(data)["choices"]
+    return choices[0]["delta"].get("content") if choices else None

@@ -42,7 +42,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 per-file-ignores = { "app/services/scope.py" = ["E501"] }
 
 [tool.pyright]
-include = ["app", "tests", "evals"]
+include = ["app", "tests", "evals", "benchmarks"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
 venvPath = "."

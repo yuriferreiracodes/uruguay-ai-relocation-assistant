@@ -6,13 +6,15 @@ A small, stateless, multilingual AI assistant for people considering Uruguay (re
 User → FastAPI → keyword scope check → optional official-source retrieval → one LLM call → answer (+ sources)
 ```
 
+- **Streaming**: `/api/chat` sends the answer while the LLM writes it, as one JSON object per line (`AnswerEvent` in `backend/app/schemas/chat.py`): a start with the sources, the text in pieces, and an end. A failure before the text is a normal HTTP error. An answer without its end was cut, and the app offers to try again. A proxy in front of the app must not buffer the response.
+
 - **No LLM for UI or language selection**: static strings live in `frontend/src/i18n/*.json`; the chosen language and the conversation live only in memory, so every visit (or reload) starts at the language picker with a fresh conversation. The language is sent with each chat request, where it goes into the system prompt. **New conversation** also returns to the language picker, so the language can only change between conversations. The languages are listed once on each side, `LanguageCode` in `backend/app/schemas/chat.py` and `LANGUAGES` in `frontend/src/i18n/index.ts`; `backend/tests/unit/test_languages.py` fails if they differ, or if a translation map or file misses one.
 - **Answers** are Markdown (headings, lists, tables, links), rendered by `react-markdown` in its own file, downloaded after the language is chosen. Raw HTML shows as plain text, images are left out, and only http(s) links are clickable. The official sources sit next to the answer.
 - **Scope check** (`backend/app/services/scope.py`): multilingual keyword categories. Only clear abuse (malware, prompt injection phrases) gets a local reply, with no LLM call. Everything else goes to the LLM, and the system prompt declines other off-topic questions.
-- **Official sources** (`backend/app/knowledge/`): every in-scope answer returns `sources`. For legal categories (nationality, citizenship, residency, immigration, documents, taxes) the backend fetches a curated allowlist of `gub.uy` / `impo.com.uy` / `corteelectoral.gub.uy` pages (cached 6 h, up to 20,000 characters each: every page fits today, and a longer one is cut and logged; headings and lists are kept, so the LLM can tell the cases of a page apart), passes them to the LLM as context and returns them with `retrieved_at`. Other categories return the matching official links only, with no fetch and no `retrieved_at` — those answers are not grounded in retrieved text. Users can never supply URLs, so there is no SSRF surface. If retrieval fails, links are still returned and the prompt tells the model to say the info must be verified.
+- **Official sources** (`backend/app/knowledge/`): every in-scope answer returns `sources`. For legal categories (nationality, citizenship, residency, immigration, documents, taxes) the backend fetches a curated allowlist of `gub.uy` / `impo.com.uy` / `corteelectoral.gub.uy` pages (cached 6 h, downloaded in the background when the app starts; an expired page is still used, for up to 7 days, while its new copy downloads; up to 20,000 characters each: every page fits today, and a longer one is cut and logged; headings and lists are kept, so the LLM can tell the cases of a page apart), passes them to the LLM as context and returns them with `retrieved_at`. Other categories return the matching official links only, with no fetch and no `retrieved_at` — those answers are not grounded in retrieved text. Users can never supply URLs, so there is no SSRF surface. If retrieval fails, links are still returned and the prompt tells the model to say the info must be verified.
 - **Current date**: the system prompt states today's date, so the model does not present older rules, prices or fees as current and says which year a figure refers to.
 - **Cost controls**: message ≤ 2000 chars, last 6 history messages, `max_tokens` cap, up to about 40,000 characters of official text for legal questions, one completion per question, 10 req/min/IP.
-- **Usage & Costs** (`/costs-control`, admin only): token usage (input/output per day) and daily spend over 7, 30 or 90 days, cost per 1K tokens, month-to-date spend and what is left of `MONTHLY_BUDGET_USD`. Data comes from the OpenAI organization Usage and Costs APIs (`backend/app/admin/costs.py`) with an admin key (`OPENAI_ADMIN_KEY`, never sent to the browser). Admins sign in at `/admin` with an email and password from the `users` table (role `admin`). The session is an HttpOnly, SameSite=Strict cookie signed with `SESSION_SECRET` and valid for 8 hours; login is rate limited and gives the same answer for a wrong password, an unknown email or a non-admin. Without a database (or, in production, without `SESSION_SECRET`) the admin API returns 404. The budget is a reference only, it does not block requests.
+- **Usage & Costs** (`/costs-control`, admin only): token usage (input/output per day) and daily spend over 7, 30 or 90 days, cost per 1K tokens, month-to-date spend and what is left of `MONTHLY_BUDGET_USD`. Data comes from the OpenAI organization Usage and Costs APIs, which are slow and soon answer 429, so the backend keeps the last 90 days in memory for 5 minutes: every period is built from them, Refresh reads OpenAI again, and if OpenAI fails the panel shows the last known numbers with their time (`backend/app/admin/costs.py`) with an admin key (`OPENAI_ADMIN_KEY`, never sent to the browser). Admins sign in at `/admin` with an email and password from the `users` table (role `admin`). The session is an HttpOnly, SameSite=Strict cookie signed with `SESSION_SECRET` and valid for 8 hours; login is rate limited and gives the same answer for a wrong password, an unknown email or a non-admin. Without a database (or, in production, without `SESSION_SECRET`) the admin API returns 404. The budget is a reference only, it does not block requests.
 - **Database & users**: MySQL 8.4 (LTS) is part of the compose stack, reached through SQLAlchemy 2 (async, `aiomysql`) with Alembic migrations in `backend/alembic/`. It is optional: without `DATABASE_URL` the app runs exactly as before (stateless chat, no DB). There is one `users` table for every account type, with a `role` column (`admin` or `user`, plain string, so a new role needs no migration). Passwords are stored as Argon2id hashes, emails are unique and stored lowercase, timestamps are UTC. The admin login reads it. Locally, `docker compose up` creates `admin@localhost` / `admin` (only with `APP_ENV=development`, via `python -m app.cli seed-dev-admin`); in production create admins with `python -m app.cli create-admin EMAIL`.
 - **LLM provider**: any OpenAI-compatible `/chat/completions` API via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. The key stays on the backend.
 
@@ -60,11 +62,22 @@ The DeepEval CLI sends usage data as it starts, before `evals/conftest.py` can t
 
 The judge is pinned to `gpt-4.1-mini` (`DEFAULT_JUDGE_MODEL` in `evals/conftest.py`), with the app's key and base URL, so a DeepEval upgrade never changes it and scores stay comparable across runs; override it with `EVAL_JUDGE_MODEL`, `EVAL_JUDGE_API_KEY` and `EVAL_JUDGE_BASE_URL`. After changing the judge, rerun the evals to get a new baseline. `pytest` alone never collects `evals/`.
 
+## Benchmark
+
+`backend/benchmarks/latency.py` measures what the user waits for (first text, whole answer, admin panel) on a running API, and prints P50, P95 and P99. It calls the real LLM, so it costs a few cents and is not in CI. To compare two branches, run the API of each with the same settings, one port each, and raise `RATE_LIMIT_REQUESTS` so the measurements are not refused:
+
+```bash
+cd backend && uv run python -m benchmarks.latency chat --url http://localhost:8000
+cd backend && uv run python -m benchmarks.latency admin --url http://localhost:8000   # needs the development admin
+```
+
+What makes the app fast is also checked by the normal tests, without a clock: the text arrives before the LLM finishes, OpenAI is read in parallel, and changing the period makes no request.
+
 ## Checks (also run in CI)
 
 ```bash
 cd backend && uv run ruff check . && uv run pyright && uv run pytest --cov   # tests never call a real LLM
-cd frontend && npm run typecheck && npm run build
+cd frontend && npm test && npm run typecheck && npm run build
 ```
 
 Backend tests live in two folders:
@@ -92,5 +105,5 @@ Multi-stage build: Node builds the React app, then Python serves `/api/*` and th
 
 ## Notes / limits
 
-- Rate limiting and the retrieval cache are in-memory, per process. Run a single worker, or move them to Redis later.
+- Rate limiting, the retrieval cache and the costs cache are in-memory, per process. Run a single worker, or move them to Redis later.
 - The curated source list (`knowledge/sources.py`) is deliberately small, and the pages are summarized by plain text extraction. Review and extend it before relying on it. The answers are general information, not legal advice.

@@ -64,7 +64,21 @@ class Source(BaseModel):
     retrieved_at: str | None = None
 
 
-class ChatResponse(BaseModel):
-    answer: str
-    sources: list[Source] = Field(default_factory=list[Source])
+# An answer is sent as one JSON object per line: a start, the text in pieces, and an end.
+# Without the end, the answer was cut (the frontend then offers to try again).
+class AnswerStart(BaseModel):
+    type: Literal["start"] = "start"
     category: Category
+    sources: list[Source] = Field(default_factory=list[Source])
+
+
+class AnswerText(BaseModel):
+    type: Literal["text"] = "text"
+    text: str
+
+
+class AnswerEnd(BaseModel):
+    type: Literal["end"] = "end"
+
+
+AnswerEvent = AnswerStart | AnswerText | AnswerEnd

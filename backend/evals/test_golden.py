@@ -19,8 +19,10 @@ CASES = load_cases()
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case.id for case in CASES])
-def test_golden_case(case: GoldenCase, chat: Chat, judge: OpenAIModel) -> None:
-    answer = asyncio.run(chat.ask(case.language, case.input))
+def test_golden_case(
+    case: GoldenCase, chat: Chat, judge: OpenAIModel, runner: asyncio.Runner
+) -> None:
+    answer = runner.run(chat.ask(case.language, case.input))
 
     if unfetched := unfetched_sources(answer):
         warnings.warn(f"{case.id}: graded without official pages {unfetched}", stacklevel=1)
