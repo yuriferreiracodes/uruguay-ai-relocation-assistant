@@ -15,7 +15,8 @@ from app.schemas.chat import Source
 
 logger = logging.getLogger(__name__)
 
-MAX_CHARS_PER_SOURCE = 1500
+# Every page in sources.py fits today. This only guards the prompt against a page that grows.
+MAX_CHARS_PER_SOURCE = 18000
 
 
 @dataclass
@@ -107,4 +108,7 @@ class Retriever:
             return None
         if not _is_allowed(str(response.url)):  # redirected to another site
             return None
-        return _html_to_text(response.text)[:MAX_CHARS_PER_SOURCE]
+        text = _html_to_text(response.text)
+        if len(text) > MAX_CHARS_PER_SOURCE:
+            logger.warning("%s has %d characters: the end was cut", url, len(text))
+        return text[:MAX_CHARS_PER_SOURCE]

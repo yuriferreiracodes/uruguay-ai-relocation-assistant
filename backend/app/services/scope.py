@@ -28,7 +28,7 @@ CATEGORY_KEYWORDS: dict[Category, tuple[str, ...]] = {
         "passaporte",
         "pasaporte",
     ),
-    "residency": ("residen", "residên", "résidence", "aufenthalt", "residenza", "visa", "visto"),
+    "residency": ("residen", "residên", "résidence", "aufenthalt", "residenza"),
     "immigration": (
         "immigra",
         "migra",
@@ -43,6 +43,18 @@ CATEGORY_KEYWORDS: dict[Category, tuple[str, ...]] = {
         "déménag",
         "umzug",
         "trasfer",
+        "visa",
+        "visto",
+        "visum",
+        "nomad",
+        "nómad",
+        "nômad",
+        "digitalnomad",
+        "extend my stay",
+        "prorrog",
+        "prórrog",
+        "prolonger mon séjour",
+        "prorog",
     ),
     "documents": (
         "document",
@@ -216,6 +228,33 @@ CATEGORY_KEYWORDS: dict[Category, tuple[str, ...]] = {
     ),
 }
 
+# Checked before the categories: "tax residency" is about taxes, but also matches "residency".
+TAX_RESIDENCY_KEYWORDS = (
+    "tax residen",
+    "fiscal residen",
+    "resident for tax",
+    "residency for tax",
+    "residence for tax",
+    "residência fiscal",
+    "residencia fiscal",
+    "residente fiscal",
+    "residentes fiscais",
+    "residentes fiscales",
+    "résidence fiscale",
+    "résident fiscal",
+    "résidente fiscale",
+    "résidents fiscaux",
+    "residenza fiscale",
+    "residenti fiscali",
+    "fiscalmente residen",
+    "steuerlich ansässig",
+    "steuerliche ansässigkeit",
+    "steueransässig",
+    "steuerlicher wohnsitz",
+    "steuerwohnsitz",
+    "steuerresiden",
+)
+
 GENERAL_KEYWORDS = (
     "uruguay",
     "uruguai",
@@ -265,6 +304,8 @@ def _has_any_keyword(text: str, keywords: tuple[str, ...]) -> bool:
 def classify(message: str) -> Category:
     """Cheap keyword scope check. Lenient: unknown short/ambiguous text goes to the LLM."""
     text = re.sub(r"\s+", " ", message.lower())
+    if _has_any_keyword(text, TAX_RESIDENCY_KEYWORDS):
+        return "taxes"
     for category, keywords in CATEGORY_KEYWORDS.items():
         if _has_any_keyword(text, keywords):
             return category

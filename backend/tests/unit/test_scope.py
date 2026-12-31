@@ -88,3 +88,47 @@ def test_keyword_matches_stay_the_same(message: str, category: str) -> None:
 )
 def test_car_is_a_whole_word(message: str, category: str) -> None:
     assert classify(message) == category
+
+
+# These also match "residency", whose pages say nothing about taxes.
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Como funciona a residência fiscal?",
+        "¿Cómo obtengo la residencia fiscal?",
+        "How do I become a tax resident?",
+        "Comment obtenir la résidence fiscale ?",
+        "Bin ich mit einer Aufenthaltsgenehmigung steuerlich ansässig?",
+        "Come ottengo la residenza fiscale?",
+        "Os residentes fiscais pagam sobre renda do exterior?",
+        "¿Los residentes fiscales pagan por rentas del exterior?",
+        "What are the rules of residency for tax purposes?",
+        "Les résidents fiscaux déclarent-ils tout ?",
+        "I residenti fiscali dichiarano i redditi esteri?",
+    ],
+)
+def test_tax_residency_is_about_taxes(message: str) -> None:
+    assert classify(message) == "taxes"
+
+
+def test_a_residence_permit_with_a_tax_detail_is_about_residency() -> None:
+    message = "Bekomme ich eine Aufenthaltsgenehmigung und was sind die steuerlichen Folgen?"
+    assert classify(message) == "residency"
+
+
+# The visa, digital nomad and stay extension pages are in "immigration".
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Como consigo o visto de nômade digital?",
+        "Soy nómada digital, ¿qué permiso necesito?",
+        "How do I get the digital nomad visa?",
+        "Quel visa pour un nomade numérique ?",
+        "Gibt es ein Visum für digitale Nomaden?",
+        "Che visto serve a un nomade digitale?",
+        "Can I extend my tourist visa?",
+        "¿Cómo prorrogo mi permanencia como turista?",
+    ],
+)
+def test_visa_and_nomad_questions_are_about_immigration(message: str) -> None:
+    assert classify(message) == "immigration"
