@@ -30,4 +30,4 @@ const translations: Record<LanguageCode, Translations> = {
   it,
 };
 
-export const t = (language: LanguageCode): Translations => translations[language];
+export const getTranslations = (language: LanguageCode): Translations => translations[language];

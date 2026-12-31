@@ -6,6 +6,15 @@ export interface DailyUsage {
   cost_usd: number;
 }
 
+export interface UsageTotals {
+  input_tokens: number;
+  output_tokens: number;
+  cached_input_tokens: number;
+  requests: number;
+  cost_usd: number;
+  cost_per_1k_tokens_usd: number | null;
+}
+
 export interface CostsReport {
   configured: boolean;
   provider: string;
@@ -14,14 +23,7 @@ export interface CostsReport {
   budget_usd: number | null;
   month_to_date_usd: number | null;
   remaining_usd: number | null;
-  totals: {
-    input_tokens: number;
-    output_tokens: number;
-    cached_input_tokens: number;
-    requests: number;
-    cost_usd: number;
-    cost_per_1k_tokens_usd: number | null;
-  } | null;
+  totals: UsageTotals | null;
   days: DailyUsage[];
 }
 
@@ -39,17 +41,18 @@ export interface AdminSession {
 }
 
 // The session is an HttpOnly cookie set by the API: the browser sends it, JavaScript never sees it.
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/admin/${path}`, init);
-  if (!res.ok) throw new AdminError(res.status);
-  return (res.status === 204 ? undefined : await res.json()) as T;
+async function requestAdmin<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api/admin/${path}`, init);
+  if (!response.ok) throw new AdminError(response.status);
+  if (response.status === 204) return undefined as T; // no body to parse
+  return (await response.json()) as T;
 }
 
-export const fetchCosts = (days: Period) => call<CostsReport>(`costs?days=${days}`);
-export const fetchSession = () => call<AdminSession>("me");
-export const logout = () => call<void>("logout", { method: "POST" });
+export const fetchCosts = (days: Period) => requestAdmin<CostsReport>(`costs?days=${days}`);
+export const fetchSession = () => requestAdmin<AdminSession>("me");
+export const logout = () => requestAdmin<void>("logout", { method: "POST" });
 export const login = (email: string, password: string) =>
-  call<AdminSession>("login", {
+  requestAdmin<AdminSession>("login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),

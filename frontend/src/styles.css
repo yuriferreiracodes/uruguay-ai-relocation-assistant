@@ -175,23 +175,6 @@ h2 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; margin: 1.75
 }
 @keyframes pulse { 0%, 30%, 100% { opacity: 0.3; } 15% { opacity: 1; } }
 
-/* ===== Admin: /costs-control. Plain internal-tool look: solid background, thin borders,
-   small radii, no shadows or motion. Scoped to the panel; the chat keeps its own style. ===== */
-body:has(.costs-page) { background: #f8f9fa; }
-.costs-page {
-  --muted: #5f6368;
-  --line: #e3e5e8;
-  gap: 1.25rem;
-  font-size: 1.0625rem;
-  animation: none;
-}
-.costs-login { justify-content: center; max-width: 480px; }
-.costs-page h1 { font-size: 1.4rem; letter-spacing: -0.01em; }
-.costs-page h2 { font-size: 0.95rem; margin: 0 0 0.5rem; }
-.costs-page .btn { border-radius: 6px; border-color: var(--line); }
-.costs-page .error { margin: 0; border-radius: 6px; }
-.costs-page code { font-size: 0.85em; background: #f1f3f5; padding: 0.1em 0.35em; border-radius: 4px; }
-
 /* ===== Admin: /admin sign-in. A centered card on a flat background: no gradients or motion. ===== */
 body:has(.admin-login) { background: #f8fafc; background-image: none; }
 .admin-login {
@@ -265,6 +248,23 @@ body:has(.admin-login) { background: #f8fafc; background-image: none; }
   .admin-login-card { padding: 24px; }
 }
 
+/* ===== Admin: /costs-control. Plain internal-tool look: solid background, thin borders,
+   small radii, no shadows or motion. Scoped to the panel; the chat keeps its own style. ===== */
+body:has(.costs-page) { background: #f8f9fa; }
+.costs-page {
+  --muted: #5f6368;
+  --line: #e3e5e8;
+  gap: 1.25rem;
+  font-size: 1.0625rem;
+  animation: none;
+}
+.daily-table-page { justify-content: center; max-width: 480px; }
+.costs-page h1 { font-size: 1.4rem; letter-spacing: -0.01em; }
+.costs-page h2 { font-size: 0.95rem; margin: 0 0 0.5rem; }
+.costs-page .btn { border-radius: 6px; border-color: var(--line); }
+.costs-page .error { margin: 0; border-radius: 6px; }
+.costs-page code { font-size: 0.85em; background: #f1f3f5; padding: 0.1em 0.35em; border-radius: 4px; }
+
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .segmented button {
   font: inherit; font-size: 0.875rem; padding: 0.35rem 0.75rem; border: 0; background: #fff;
@@ -311,7 +311,7 @@ body:has(.admin-login) { background: #f8fafc; background-image: none; }
 /* The panel scrolls as a page instead of a fixed-height chat card. */
 @media (min-width: 760px) {
   .card.costs-page { height: auto; min-height: 0; max-width: min(1440px, calc(100% - 4rem)); padding: 2rem 2.25rem; border-color: var(--line); border-radius: 8px; box-shadow: none; }
-  .card.costs-login { min-height: auto; max-width: 480px; }
+  .card.daily-table-page { min-height: auto; max-width: 480px; }
 }
 /* Phones: one chart per row. */
 @media (max-width: 480px) {
